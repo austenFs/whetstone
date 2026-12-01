@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>whetstone</title>
+    <link rel="icon" id="favicon" href="data:," />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script type="module" src="/js/app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="buddy buddy--idle" id="buddy" role="img" aria-label="Claude is idle"></div>
+      <div class="rank">
+        <div class="rank-label"><strong id="rank-label">Lv 0 · Dull Knife</strong><span id="rank-xp"></span></div>
+        <div class="edgebar" id="edgebar" aria-hidden="true"></div>
+        <div class="edgebar-ends"><span id="rank-heel"></span><span id="rank-tip"></span></div>
+      </div>
+      <div class="scene" id="scene" aria-hidden="true">
+        <span class="xp-float" id="xp-float"></span>
+      </div>
+    </header>
+
+    <main id="main" aria-live="polite"></main>
+
+    <footer class="footer">
+      <label class="visually-hidden" for="session-switch">Session</label>
+      <select id="session-switch" hidden></select>
+      <a href="/stats">stats</a>
+      <a href="/settings">settings</a>
+      <button type="button" id="pause-btn">pause quiz</button>
+      <button type="button" id="help-btn">? shortcuts</button>
+    </footer>
+
+    <div class="toast" id="toast" role="status" hidden></div>
+
+    <div class="sheet" id="sheet" hidden>
+      <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+        <h2 id="sheet-title">Keyboard</h2>
+        <dl>
+          <dt>1–4</dt>
+          <dd>Select an option</dd>
+          <dt>Enter</dt>
+          <dd>Submit, then next</dd>
+          <dt>Ctrl/⌘ + Enter</dt>
+          <dd>Submit free text</dd>
+          <dt>i</dt>
+          <dd>I don't know (learn card)</dd>
+          <dt>l</dt>
+          <dd>Learn more (after answering)</dd>
+          <dt>s</dt>
+          <dd>Skip this batch (press twice)</dd>
+          <dt>?</dt>
+          <dd>This sheet</dd>
+          <dt>Esc</dt>
+          <dd>Close</dd>
+        </dl>
+      </div>
+    </div>
+  </body>
+</html>

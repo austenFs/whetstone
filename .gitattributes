@@ -1,0 +1,7 @@
+# Normalize line endings so dist/ builds identically on every OS.
+* text=auto eol=lf
+*.png binary
+*.webp binary
+
+# Compiled output is committed (plugins install straight from git) but hidden from diffs.
+dist/** linguist-generated=true -diff

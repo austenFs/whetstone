@@ -1,0 +1,12 @@
+node_modules/
+.test-build/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.env
+.env.*
+.vscode/*
+!.vscode/extensions.json
+.idea/
+coverage/

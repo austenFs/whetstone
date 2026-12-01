@@ -1,0 +1,157 @@
+{
+  "topic": "system-design",
+  "questions": [
+    {
+      "id": "sd-scale-0001",
+      "tier": 1,
+      "kind": "mc",
+      "prompt": "What does it mean that a web tier is 'stateless', and why does it help scaling?",
+      "options": [
+        "It stores no data anywhere, so it needs no database",
+        "Any instance can serve any request because session state lives elsewhere (client token, shared store), so you can add or remove instances freely",
+        "It never changes its code after deploy",
+        "It uses UDP instead of TCP"
+      ],
+      "answer": 1,
+      "explanation": "Stateless servers keep no per-user state in local memory between requests. A load balancer can send any request to any instance, and instances can be added, removed or replaced without losing sessions.",
+      "learn": {
+        "summary": "Stateless services keep session state outside the instance, enabling horizontal scaling and easy replacement.",
+        "card": "Horizontal scaling means running more identical copies of a service behind a load balancer. That only works smoothly if it does not matter which copy handles a given request. Think about what breaks if a server remembers a user's session in its own memory, and where that state could live instead.",
+        "deepDive": "If instance A holds Alice's session in memory, every Alice request must reach A (sticky sessions). Losing or scaling down A logs her out, and load spreads unevenly.\n\nStateless design moves that state out: signed tokens (JWT) or cookies on the client, or a shared store such as Redis or a database. Then:\n- Any instance can serve any request, so plain round-robin balancing works.\n- Autoscaling can add and remove instances at will.\n- Deploys can replace instances one by one without dropping sessions.\n\nThe state still exists, but it is concentrated in systems built to manage it (replicated stores) rather than scattered across disposable web servers. Stateless does not mean the system has no data. It also has nothing to do with TCP versus UDP."
+      }
+    },
+    {
+      "id": "sd-cache-0002",
+      "tier": 1,
+      "kind": "mc",
+      "prompt": "In the cache-aside pattern, what happens on a cache miss?",
+      "options": [
+        "The cache fetches from the database by itself",
+        "The application reads from the database, then writes the result into the cache",
+        "The request fails and the client retries",
+        "The database pushes all rows into the cache"
+      ],
+      "answer": 1,
+      "explanation": "With cache-aside (lazy loading), the application checks the cache first. On a miss it loads from the database and populates the cache, usually with a TTL, so the next read hits.",
+      "learn": {
+        "summary": "Cache-aside: the app reads the cache, falls back to the DB on a miss, then fills the cache.",
+        "card": "Caching patterns differ in who is responsible for filling the cache. In some patterns the cache sits in front of the database and loads data itself. In cache-aside the cache sits beside the database, and the application talks to both. Given that, which component must do the work when the data is not cached yet?",
+        "deepDive": "Cache-aside flow:\n```python\ndef get_user(id):\n    u = cache.get(f\"user:{id}\")\n    if u is None:\n        u = db.query(\"SELECT * FROM users WHERE id=%s\", id)\n        cache.set(f\"user:{id}\", u, ttl=300)\n    return u\n```\nOn writes, update the database, then delete (not update) the cache key, so the next read reloads fresh data.\n\nContrast: read-through caches load on a miss themselves, which is a different pattern. Write-through writes to the cache and database together. Write-behind writes to the cache and flushes to the database later.\n\nPitfalls: a thundering herd on a hot key's miss (use request coalescing or locks), stale data between write and invalidation, and caching negative results (use a short TTL)."
+      }
+    },
+    {
+      "id": "sd-cap-0003",
+      "tier": 2,
+      "kind": "mc",
+      "prompt": "During a network partition, a replicated database must choose. According to CAP, what is the choice?",
+      "options": [
+        "Between latency and throughput",
+        "Between durability and isolation",
+        "Between sharding and replication",
+        "Between consistency and availability"
+      ],
+      "answer": 3,
+      "explanation": "When nodes cannot communicate, a system either refuses some requests to avoid serving inconsistent data (choosing C), or keeps answering and risks divergence (choosing A). Partition tolerance is not optional in real networks.",
+      "learn": {
+        "summary": "CAP: under a partition, choose consistency (reject or stall) or availability (answer, maybe stale).",
+        "card": "CAP names three properties: Consistency (every read sees the latest write), Availability (every request gets a response), and Partition tolerance (the system keeps working when the network splits). Partitions happen whether you like it or not. So the real question is what you give up when one occurs.",
+        "deepDive": "In a partition, replicas on each side cannot agree. Either:\n- CP: refuse writes or reads on the minority side, or block, until the partition heals. Data stays linearizable, but some clients get errors. Examples: etcd, ZooKeeper, Spanner-style systems.\n- AP: keep accepting requests on both sides and reconcile later with last-write-wins, vector clocks or CRDTs. Always responsive, sometimes stale or conflicting. Examples: Dynamo-style stores and Cassandra at low consistency levels.\n\nPACELC extends this: Else (no partition), you still trade Latency against Consistency, for example with synchronous versus asynchronous replication.\n\nLatency versus throughput and durability versus isolation are real trade-offs but not CAP. Sharding and replication are techniques, not CAP choices."
+      }
+    },
+    {
+      "id": "sd-queue-0004",
+      "tier": 2,
+      "kind": "mc",
+      "prompt": "An upload endpoint must accept videos quickly, but transcoding takes minutes. What is the standard design?",
+      "options": [
+        "Transcode synchronously and raise the HTTP timeout to 10 minutes",
+        "Have the client transcode before uploading",
+        "Store the upload, enqueue a transcode job, return 202 Accepted with a job id, and notify or let the client poll when done",
+        "Run transcoding inside the database as a stored procedure"
+      ],
+      "answer": 2,
+      "explanation": "Decouple slow work with a queue: the request path only persists the upload and enqueues a job, returning quickly. Workers scale independently, retry failures, and absorb bursts. Clients learn completion by polling, webhooks or push.",
+      "learn": {
+        "summary": "Move slow work off the request path with a queue and workers; respond 202 and report completion asynchronously.",
+        "card": "Request/response paths should be fast and predictable. Long-running work held inside an HTTP request ties up servers and fails when connections drop. Think about how to split 'accept the upload' from 'process the upload', and how the client would find out when processing is done.",
+        "deepDive": "Flow:\n1. Client uploads, ideally straight to object storage with a pre-signed URL.\n2. API writes a job row with status QUEUED, enqueues `{jobId, objectKey}`, and returns `202 Accepted` with `Location: /jobs/123`.\n3. Workers pull jobs, transcode, update the status, and retry with backoff. Repeated failures go to a dead-letter queue.\n4. Client polls `/jobs/123`, or receives a webhook or WebSocket push.\n\nBenefits: bursts queue up instead of overloading, workers autoscale on queue depth, and failures retry without user involvement.\n\nRaising timeouts holds connections for minutes and breaks on any network hiccup. Client-side transcoding is unreliable across devices. Databases are a poor place for CPU-heavy media work."
+      }
+    },
+    {
+      "id": "sd-rate-0005",
+      "tier": 3,
+      "kind": "mc",
+      "prompt": "You need an API rate limit of 100 requests per minute per key, allowing short bursts, enforced across 20 API servers. Which approach fits best?",
+      "options": [
+        "Each server allows 100/min locally",
+        "A fixed one-minute window counter in each server's memory",
+        "Rely on the load balancer's connection limit",
+        "A token bucket per key stored in a shared fast store (e.g. Redis) with atomic refill-and-take"
+      ],
+      "answer": 3,
+      "explanation": "A token bucket refills at 100/min with a burst capacity and allows bursts naturally. Keeping it in a shared store with atomic updates (a Lua script) enforces one global limit per key across all servers. Local counters allow up to 20× the limit.",
+      "learn": {
+        "summary": "Token buckets allow bursts while capping average rate; distributed enforcement needs shared, atomic state.",
+        "card": "Two requirements are combined. Allowing bursts points at a specific algorithm that accumulates 'credit' over time. Enforcing a single limit across many servers means each server's local view is not enough. Think about which algorithm fits the first need, and where its state must live for the second.",
+        "deepDive": "Token bucket: capacity B (burst size), refill rate r = 100/60 tokens per second. Each request takes one token or is rejected with 429. Bursts up to B are allowed, while the long-run rate stays at r or below.\n\nDistributed: keep `{tokens, last_refill}` per key in Redis and refill-and-take atomically:\n```lua\n-- KEYS[1]=bucket ARGV: now, rate, burst\nlocal t = redis.call('HMGET', KEYS[1], 'tokens', 'ts')\n-- refill by (now - ts) * rate, cap at burst, take 1 if >= 1\n```\nLocal per-server limits allow 20 × 100 per minute in total. Fixed windows allow 2× bursts at window edges (sliding windows fix that). Load balancer connection limits do not know about API keys.\n\nAt very large scale, use local token buckets with periodic global syncing to trade a little accuracy for fewer Redis round trips."
+      }
+    },
+    {
+      "id": "sd-id-0006",
+      "tier": 3,
+      "kind": "mc",
+      "prompt": "A sharded system needs unique, roughly time-ordered 64-bit IDs generated without a central bottleneck. Which design fits?",
+      "options": [
+        "A single database auto-increment sequence",
+        "Snowflake-style IDs: timestamp bits + worker id bits + per-worker sequence bits",
+        "Random 64-bit numbers",
+        "Hash of the row's contents"
+      ],
+      "answer": 1,
+      "explanation": "Snowflake IDs pack milliseconds since an epoch, a unique worker id and a per-millisecond counter into 64 bits. Workers generate IDs independently, IDs sort roughly by time, and uniqueness comes from distinct worker ids.",
+      "learn": {
+        "summary": "Snowflake IDs: time + worker + sequence bits give decentralized, sortable, unique 64-bit IDs.",
+        "card": "Three requirements: unique, roughly sortable by creation time, and generated without coordinating with a central service on each call. Think about how you could combine a clock reading with something that makes each generator distinct, and something that handles several IDs in the same instant.",
+        "deepDive": "Twitter's Snowflake layout: 1 sign bit, 41 bits of milliseconds since a custom epoch (about 69 years), 10 bits of worker id (1024 workers), 12 bits of sequence (4096 IDs per millisecond per worker).\n\nProperties: no coordination per ID, only a one-time worker id assignment. IDs are k-sorted by time, which is good for B-tree insert locality, and they fit in a `bigint`.\n\nPitfalls: clock skew or a clock moving backwards can produce duplicates, so refuse to issue IDs until the clock catches up. Worker ids must be unique, assigned via config or a coordination service at startup.\n\nWhy not the others: a central sequence is a bottleneck and single point of failure. Random 64-bit values risk collisions (the birthday bound is about 4 billion IDs) and are not ordered. Content hashes collide for identical rows and are not ordered. UUIDv7 is a 128-bit cousin of this design."
+      }
+    },
+    {
+      "id": "sd-feed-0007",
+      "tier": 4,
+      "kind": "mc",
+      "prompt": "Designing a social feed: most users have under 1,000 followers, but a few celebrities have 50 million. Which feed-building strategy fits best?",
+      "options": [
+        "Fan-out on write for everyone: push each post into every follower's feed",
+        "Fan-out on read for everyone: build each feed at request time by querying all followees",
+        "Store one global feed and filter it per user",
+        "Hybrid: fan-out on write for normal users, fan-out on read for celebrity posts merged at request time"
+      ],
+      "answer": 3,
+      "explanation": "Pushing a celebrity post to 50 million feeds is a massive write spike; pulling every followee at read time is slow for users who follow many accounts. The hybrid pre-computes feeds for normal posts and merges the few celebrity timelines at read time.",
+      "learn": {
+        "summary": "Feeds: push (write fan-out) for typical accounts, pull (read fan-out) for high-follower accounts, merged at read.",
+        "card": "Fan-out on write means copying each new post into every follower's precomputed feed, so reads are cheap. Fan-out on read means assembling a feed when it is requested, so writes are cheap. The follower counts in the question are very uneven. Consider what each strategy costs for a celebrity post, and for a user who follows hundreds of accounts.",
+        "deepDive": "Push for everyone: one celebrity post means 50 million feed inserts. That is minutes of lag and a write storm, repeated every time they post.\n\nPull for everyone: a user following 800 accounts needs 800 timeline queries per refresh. Read latency and load explode at peak.\n\nHybrid, the approach Twitter described publicly:\n- Normal authors: on post, append the post id to each follower's feed list (for example a Redis list capped at around 800 entries).\n- Celebrity authors, above a follower threshold: do not fan out. Their posts live in their own timeline.\n- On read: take the precomputed feed, merge in recent posts from the few celebrities the user follows, rank, and paginate.\n\nOther details: store post ids in feeds, not full posts; skip fan-out for inactive followers; and backfill feeds on follow and unfollow."
+      }
+    },
+    {
+      "id": "sd-ha-0008",
+      "tier": 5,
+      "kind": "mc",
+      "prompt": "Your service has a 99.9% availability target and depends synchronously on three services that are each 99.9% available. What is the problem, and the best mitigation?",
+      "options": [
+        "No problem: availability is the minimum of the dependencies, still 99.9%",
+        "Availability adds: 99.9% × 3 = 299.7%",
+        "Serial dependencies multiply: about 99.7% at best, so reduce synchronous critical-path dependencies (async calls, caching, graceful degradation)",
+        "Only latency is affected, not availability"
+      ],
+      "answer": 2,
+      "explanation": "If every call needs all three dependencies, availability is at most 0.999³ ≈ 99.7%, before counting your own failures, which already breaks a 99.9% target. Take dependencies off the critical path, cache, degrade gracefully, or make them more available than you need to be.",
+      "learn": {
+        "summary": "Serial hard dependencies multiply availability; remove them from the critical path or degrade gracefully.",
+        "card": "If a request succeeds only when every dependency succeeds, the probabilities combine. Think about whether that combination is the minimum, the sum, or the product of the individual availabilities. Then consider what design changes stop a dependency's outage from automatically becoming your outage.",
+        "deepDive": "For independent serial dependencies, P(all up) = ∏ availabilities. 0.999³ ≈ 0.997, which is about 26 hours of downtime a year versus about 8.8 hours for 99.9%, and your own service's failures come on top.\n\nMitigations:\n- Off the critical path: move non-essential calls (analytics, notifications) to async queues.\n- Cache dependency responses and serve stale data on failure.\n- Graceful degradation: render a page without recommendations rather than failing it.\n- Redundancy: replicas or multi-region deployments raise a dependency's effective availability (two independent 99.9% replicas give about 99.9999%, if failures are truly independent).\n- Timeouts and circuit breakers so slow dependencies fail fast instead of cascading.\n\nRule of thumb: each critical dependency should be roughly 10× more available than your own target."
+      }
+    }
+  ]
+}

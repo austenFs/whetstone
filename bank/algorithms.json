@@ -1,0 +1,157 @@
+{
+  "topic": "algorithms",
+  "questions": [
+    {
+      "id": "algo-bigo-0001",
+      "tier": 1,
+      "kind": "mc",
+      "prompt": "What is the time complexity of binary search on a sorted array of n elements?",
+      "options": [
+        "O(log n)",
+        "O(1)",
+        "O(n)",
+        "O(n log n)"
+      ],
+      "answer": 0,
+      "explanation": "Each comparison halves the remaining range, so at most about log2(n) steps are needed before one element remains.",
+      "learn": {
+        "summary": "Halving the search space each step gives logarithmic time.",
+        "card": "Binary search compares the target with the middle element of a sorted range, then keeps only the half that could contain the target. Ask how many times you can halve n before reaching a single element. That count is the number of steps, and its growth rate is the answer.",
+        "deepDive": "Starting with n candidates, after k comparisons at most n / 2^k remain. The search ends when n / 2^k ≤ 1, so k = ⌈log2 n⌉. For a billion elements that is about 30 comparisons.\n\nO(1) would mean constant time regardless of size, which needs direct addressing such as a hash. O(n) is linear scan. O(n log n) is the cost of sorting first, not searching.\n\n```python\ndef bsearch(a, x):\n    lo, hi = 0, len(a) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if a[mid] == x: return mid\n        if a[mid] < x: lo = mid + 1\n        else: hi = mid - 1\n    return -1\n```\nPitfall: the array must be sorted, and `(lo + hi) // 2` can overflow in fixed-width languages; use `lo + (hi - lo) // 2`."
+      }
+    },
+    {
+      "id": "algo-hash-0002",
+      "tier": 1,
+      "kind": "mc",
+      "prompt": "You need to check whether each of 1 million incoming IDs has been seen before. Which structure gives the best average time per check?",
+      "options": [
+        "Sorted array with binary search",
+        "Linked list",
+        "Balanced binary search tree",
+        "Hash set"
+      ],
+      "answer": 3,
+      "explanation": "A hash set gives O(1) average lookup and insert. A sorted array needs O(n) inserts, a linked list O(n) lookups, and a balanced BST O(log n) for both.",
+      "learn": {
+        "summary": "Hash tables give O(1) average membership checks and inserts.",
+        "card": "Each new ID needs two operations: a membership check, then an insert if it is new. Compare the candidates on both operations together, not just lookup. One structure computes where an item lives directly from the item itself instead of searching for it.",
+        "deepDive": "A hash set maps each key to a bucket with a hash function, so lookup and insert are O(1) on average, with occasional O(n) resize work amortized away.\n\nSorted array: lookup is O(log n), but inserting in order shifts elements, O(n). Linked list: O(1) insert at the head but O(n) lookup. Balanced BST (red-black, AVL): O(log n) for both, and it keeps keys ordered, useful if you also need range queries or ordered iteration.\n\n```python\nseen = set()\nfor id in stream:\n    if id in seen: dup(id)\n    else: seen.add(id)\n```\nIf memory is tight and false positives are acceptable, a Bloom filter answers 'maybe seen / definitely not seen' in a few bits per item."
+      }
+    },
+    {
+      "id": "algo-sort-0003",
+      "tier": 2,
+      "kind": "mc",
+      "prompt": "Which sorting algorithm has O(n log n) worst-case time and is stable?",
+      "options": [
+        "Quicksort",
+        "Heapsort",
+        "Merge sort",
+        "Selection sort"
+      ],
+      "answer": 2,
+      "explanation": "Merge sort is O(n log n) in every case and stable when merging takes from the left half on ties. Quicksort is O(n²) worst case; heapsort and selection sort are not stable.",
+      "learn": {
+        "summary": "Merge sort: O(n log n) worst case and stable; quicksort: fast on average but O(n²) worst case and usually unstable.",
+        "card": "Two properties are being asked for. Worst-case O(n log n) rules out algorithms that degrade on bad inputs. Stability means equal elements keep their original relative order, which matters when sorting records by one field after another. Check each option against both properties, not just speed.",
+        "deepDive": "Merge sort splits the array in half, sorts each half, and merges. The recursion is log n levels deep with O(n) work per level, in every case. Taking from the left run on equal keys preserves order, so it is stable. Python's and Java's object sorts (Timsort) are merge-based for this reason.\n\nQuicksort averages O(n log n) but hits O(n²) on adversarial pivots, and in-place partitioning is not stable. Heapsort is O(n log n) worst case but unstable, since sift-down reorders equal keys. Selection sort is O(n²).\n\nStability in practice: sort employees by name, then stably by department, and each department stays alphabetical."
+      }
+    },
+    {
+      "id": "algo-graph-0004",
+      "tier": 2,
+      "kind": "mc",
+      "prompt": "You need the fewest hops between two users in a social graph where every edge has equal weight. Which algorithm fits best?",
+      "options": [
+        "Depth-first search",
+        "Dijkstra's algorithm with a binary heap",
+        "Breadth-first search",
+        "Topological sort"
+      ],
+      "answer": 2,
+      "explanation": "On unweighted graphs, BFS explores in order of distance, so the first time it reaches the target is via a shortest path, in O(V + E). Dijkstra also works but is unnecessary overhead here.",
+      "learn": {
+        "summary": "BFS finds shortest paths in unweighted graphs; Dijkstra handles non-negative weights.",
+        "card": "Graph searches differ in the order they visit nodes. One goes as deep as possible before backtracking; another visits all nodes one hop away, then two hops, and so on. When every edge costs the same, which order guarantees that the first time you reach the target, you used the fewest edges?",
+        "deepDive": "BFS uses a FIFO queue. Every node at distance d is dequeued before any node at distance d+1, so the first visit to the target is at minimal distance. Cost: O(V + E).\n\nDFS finds a path, but not necessarily the shortest. Dijkstra generalizes BFS to non-negative weights with a priority queue, O((V + E) log V), which is correct but slower than needed. Topological sort orders a DAG and is not a path search.\n\n```python\nfrom collections import deque\ndef hops(g, s, t):\n    dist = {s: 0}; q = deque([s])\n    while q:\n        u = q.popleft()\n        if u == t: return dist[u]\n        for v in g[u]:\n            if v not in dist:\n                dist[v] = dist[u] + 1; q.append(v)\n```\nFor huge graphs, bidirectional BFS from both ends cuts the explored frontier dramatically."
+      }
+    },
+    {
+      "id": "algo-dp-0005",
+      "tier": 3,
+      "kind": "mc",
+      "prompt": "A naive recursive Fibonacci `fib(n) = fib(n-1) + fib(n-2)` takes exponential time. What change makes it O(n), and why?",
+      "options": [
+        "Switch to iteration over a linked list, because lists are faster than recursion",
+        "Memoize results so each subproblem is computed once, because the recursion repeats overlapping subproblems",
+        "Use tail recursion, because the compiler then parallelizes the calls",
+        "Sort the inputs first, because sorted subproblems combine faster"
+      ],
+      "answer": 1,
+      "explanation": "The call tree recomputes the same fib(k) many times (overlapping subproblems). Caching each result, or building bottom-up, computes each of the n subproblems once: O(n) time.",
+      "learn": {
+        "summary": "Dynamic programming = overlapping subproblems + caching (memoization or bottom-up tables).",
+        "card": "Draw the call tree for fib(5). You will see fib(3), fib(2) and so on computed several times in different branches. The total work grows exponentially because of that repetition. The question asks what removes the repeated work and what property of the problem makes that possible.",
+        "deepDive": "fib(n) calls fib(n-1) and fib(n-2); fib(n-1) calls fib(n-2) again, and so on. The number of calls grows like φⁿ (about 1.618ⁿ). But only n distinct subproblems exist. Storing each result the first time makes every later call O(1), so total work is O(n).\n\n```python\nfrom functools import lru_cache\n@lru_cache(None)\ndef fib(n): return n if n < 2 else fib(n-1) + fib(n-2)\n\ndef fib_iter(n):  # bottom-up, O(1) space\n    a, b = 0, 1\n    for _ in range(n): a, b = b, a + b\n    return a\n```\nTail recursion only avoids stack growth in languages that optimize it; it does not remove repeated work. Linked lists and sorting are irrelevant here."
+      }
+    },
+    {
+      "id": "algo-heap-0006",
+      "tier": 3,
+      "kind": "mc",
+      "prompt": "You stream 100 million numbers and need the top 10 largest at the end, with little memory. What is the best approach?",
+      "options": [
+        "Store everything and sort at the end: O(n log n) time, O(n) memory",
+        "Keep a max-heap of all numbers and pop 10 times",
+        "Keep a min-heap of size 10; replace its minimum when a larger number arrives: O(n log 10) time, O(10) memory",
+        "Keep a sorted linked list of all numbers"
+      ],
+      "answer": 2,
+      "explanation": "A size-k min-heap holds the current top k; its root is the smallest of them. Each new number is compared with the root and swapped in if larger, costing O(log k). Total O(n log k) time and O(k) memory.",
+      "learn": {
+        "summary": "Top-k over a stream: a bounded min-heap of size k gives O(n log k) time and O(k) memory.",
+        "card": "Two constraints matter here: the input is huge, and memory is small. You only ever need to remember the 10 best so far. Think about which structure lets you quickly find the weakest of those 10, so you can decide whether a new number deserves to replace it.",
+        "deepDive": "Keep a min-heap capped at k elements. Its root is the smallest of the current top k, the bar a newcomer must beat. For each x: if the heap has fewer than k items, push x. Else if x > root, replace the root and sift down, O(log k).\n\n```python\nimport heapq\nheap = []\nfor x in stream:\n    if len(heap) < 10: heapq.heappush(heap, x)\n    elif x > heap[0]: heapq.heapreplace(heap, x)\nprint(sorted(heap, reverse=True))\n```\nWith k = 10, each step is effectively constant. Sorting everything needs O(n) memory, impossible for unbounded streams. A max-heap of everything also needs O(n) memory. Variants: quickselect when all data fits in memory (average O(n)); count-min sketch for approximate heavy hitters."
+      }
+    },
+    {
+      "id": "algo-amort-0007",
+      "tier": 4,
+      "kind": "mc",
+      "prompt": "A dynamic array doubles its capacity when full. Appending is occasionally O(n) when it copies. What is the amortized cost per append, and why?",
+      "options": [
+        "O(n), because the worst case dominates",
+        "O(log n), because the array doubles log n times",
+        "O(1), because the total copy work over n appends is at most about 2n",
+        "O(√n), because copies get rarer as the array grows"
+      ],
+      "answer": 2,
+      "explanation": "Copies happen at sizes 1, 2, 4, …, n, totaling under 2n element moves across n appends. Spread over all appends, that is O(1) each. Growing by a constant amount instead would make it O(n) amortized.",
+      "learn": {
+        "summary": "Geometric growth makes resize costs sum to O(n) over n operations, so each append is O(1) amortized.",
+        "card": "Amortized cost is total work divided by number of operations, over a worst-case sequence. Most appends are cheap; a few trigger an expensive copy. Add up the size of every copy that happens while appending n items with doubling capacity. Compare that sum to n.",
+        "deepDive": "Resizes happen when the size reaches 1, 2, 4, …, 2^k ≤ n, and each copies the current elements. Total copied = 1 + 2 + 4 + … + 2^k < 2n. Adding the n plain writes, the total is under 3n, so the amortized cost per append is O(1).\n\nWhy the growth factor matters: growing by +c each time copies c, 2c, 3c, …, which sums to O(n²) total, or O(n) per append. Any constant factor greater than 1 works. Many implementations use 1.5× or 2×, trading memory slack against copy frequency.\n\nAmortized is not average-case: it is a guarantee for any sequence. Individual appends can still pause for O(n), which matters in latency-sensitive code, so pre-size with `reserve` or `ensureCapacity` when n is known."
+      }
+    },
+    {
+      "id": "algo-design-0008",
+      "tier": 5,
+      "kind": "mc",
+      "prompt": "An autocomplete service must return up to 10 most popular completions for a prefix in under 5 ms, over 50 million terms. Which design fits best?",
+      "options": [
+        "Scan all terms with startsWith and sort matches by popularity on each request",
+        "A hash map from full term to popularity, looked up per keystroke",
+        "A B-tree index on terms, sorting the matched range by popularity per request",
+        "A trie where each node caches the top-10 completions for its prefix, updated offline"
+      ],
+      "answer": 3,
+      "explanation": "Walking a trie to the prefix node is O(prefix length); if each node stores precomputed top-10 completions, the answer is ready there. Scans and per-request sorts touch too many terms; a hash map cannot answer prefix queries.",
+      "learn": {
+        "summary": "Precompute per-prefix answers in a trie (or prefix table) to turn expensive ranking into a lookup.",
+        "card": "The latency budget is tiny and the data is large, so per-request work must not scale with the number of matching terms. Two sub-problems exist: finding everything that starts with the prefix, and ranking it by popularity. Consider which structure finds a prefix in time proportional to the prefix's length, and whether the ranking can be done ahead of time.",
+        "deepDive": "Trie lookup: walk one node per character, so 'dat' takes 3 steps regardless of corpus size. A short prefix like 'a' may match millions of terms, so ranking at request time is too slow. Instead, store at each node the top-k completions of its subtree, computed offline in a bottom-up pass that merges children's top-k lists.\n\nMemory: k entries per node. Compress with a radix trie, or store term ids instead of strings. Updates: popularity changes slowly, so rebuild periodically and swap atomically; a small real-time layer can blend in trending terms.\n\nAlternatives: a sorted array of terms finds the prefix range in O(log n) but still has to rank the range. Search engines (Lucene's FST suggesters) use the same precomputation idea. A plain hash map only finds exact terms."
+      }
+    }
+  ]
+}

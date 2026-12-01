@@ -1,0 +1,9 @@
+{
+  "name": "whetstone",
+  "description": "Turns agent wait time into software engineering practice. Each turn opens a minimal quiz in your browser while Claude works. Never blocks your next prompt.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Austen"
+  },
+  "keywords": ["quiz", "learning", "practice", "databases", "microservices", "system-design"]
+}

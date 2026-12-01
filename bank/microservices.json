@@ -1,0 +1,154 @@
+{
+  "topic": "microservices",
+  "questions": [
+    {
+      "id": "ms-kafka-0001",
+      "tier": 1,
+      "kind": "mc",
+      "prompt": "In Kafka, where is record order preserved for a consumer?",
+      "options": [
+        "Across all partitions of a topic",
+        "Within a single partition",
+        "By producer timestamp across topics",
+        "Nowhere; consumers must sort records themselves"
+      ],
+      "answer": 1,
+      "explanation": "Kafka guarantees order only within a partition: records are appended to a partition's log and read in offset order. Across partitions there is no global order, so related events should share a key that maps them to one partition.",
+      "learn": {
+        "summary": "Kafka orders records per partition; use a message key to keep related events in one partition.",
+        "card": "A Kafka topic is split into partitions, and each partition is an append-only log where every record gets an increasing offset. Consumers read each partition's log in offset order. The question is about the scope of that ordering: does it hold within one log, across all logs of a topic, or more broadly?",
+        "deepDive": "Each partition is an ordered, immutable log, and offsets increase monotonically within it. A consumer reading partition 3 sees records in exactly the order they were appended. Across partitions, consumers read in parallel and interleave arbitrarily, so there is no topic-wide order. Producer timestamps do not create cross-topic order either.\n\nTo keep related events ordered, give them the same key. The default partitioner hashes the key to pick a partition:\n```java\nproducer.send(new ProducerRecord<>(\"orders\", orderId, event));\n// every event for orderId lands in the same partition, in order\n```\nCaveats: adding partitions changes the key-to-partition mapping. With retries and more than one in-flight request, enable idempotence to avoid reordering."
+      }
+    },
+    {
+      "id": "ms-cb-0002",
+      "tier": 1,
+      "kind": "mc",
+      "prompt": "What does a circuit breaker do when a downstream service keeps failing?",
+      "options": [
+        "Retries each request with exponential backoff until it succeeds",
+        "Routes all traffic to a different region automatically",
+        "Queues requests in memory until the service is healthy",
+        "Stops sending calls for a cool-down period and fails fast, then probes to see if the service recovered"
+      ],
+      "answer": 3,
+      "explanation": "After failures cross a threshold the breaker opens: calls fail immediately without hitting the sick service. After a timeout it goes half-open and lets a few trial calls through; success closes it, failure re-opens it.",
+      "learn": {
+        "summary": "Circuit breakers fail fast while a dependency is unhealthy (open), probe it (half-open), and resume normal calls (closed).",
+        "card": "When a dependency is down, continuing to call it wastes threads and time, and can pile more load onto a service trying to recover. A circuit breaker is a small state machine wrapped around remote calls, borrowed from electrical breakers. Think about what an electrical breaker does when it detects a fault, and how it might later test whether the fault has cleared.",
+        "deepDive": "States: Closed (calls pass, failures counted), Open (calls fail immediately, often with a fallback), Half-open (after a cool-down, allow a few trial calls; success closes, failure re-opens).\n\nWhy not just retry with backoff? Retries add load to a struggling service and tie up caller resources; breakers and retries are complementary. Regional failover is a separate mechanism. Unbounded in-memory queues cause memory blowups and stale work.\n\n```ts\nif (state === 'open' && Date.now() < openUntil) return fallback();\ntry { const r = await call(); onSuccess(); return r; }\ncatch (e) { onFailure(); throw e; }\n```\nTune the thresholds per dependency, and expose breaker state in metrics so operators can see it open."
+      }
+    },
+    {
+      "id": "ms-idem-0003",
+      "tier": 2,
+      "kind": "free",
+      "prompt": "A payment service receives `POST /charges`. Clients retry on timeouts. How do you make retries safe so a customer is not charged twice?",
+      "rubric": [
+        "Client sends an idempotency key (unique per logical operation) with the request",
+        "Server stores the key with the result, atomically/uniquely (e.g. unique constraint) before or with performing the charge",
+        "On a repeat key, server returns the stored result instead of charging again",
+        "Keys expire after a retention window; concurrent duplicates are handled by the uniqueness check or a lock"
+      ],
+      "explanation": "Require an idempotency key per logical charge. The server records the key under a unique constraint in the same transaction as the charge, and stores the response. A retry with the same key returns the saved response instead of charging again. Concurrent duplicates hit the unique constraint. Keys expire after a window such as 24 hours.",
+      "learn": {
+        "summary": "Idempotency keys turn at-least-once retries into exactly-once effects for non-idempotent operations.",
+        "card": "Over a network, a timeout does not tell the client whether the server processed the request. So clients retry, and the server may see the same request twice. A POST that charges money is not naturally idempotent: running it twice charges twice. The question asks how the server can recognise 'this is the same operation again' and respond safely.",
+        "deepDive": "Pattern: the client generates a unique key (UUID) per logical operation and sends `Idempotency-Key: <uuid>`. The server:\n```sql\nINSERT INTO idempotency (key, request_hash, status) VALUES ($1, $2, 'started');\n-- unique violation => duplicate: wait for or return the stored response\n```\nThen it performs the charge and saves the response in the same transaction, or marks completion after the external call. Retries with the same key get the stored response.\n\nDetails that matter: hash the request body so a reused key with different parameters is rejected. Handle in-flight duplicates (return 409 or wait). Expire keys after a window. When the charge calls an external processor, pass the same key downstream, since most payment APIs accept one."
+      }
+    },
+    {
+      "id": "ms-saga-0004",
+      "tier": 3,
+      "kind": "free",
+      "prompt": "Placing an order must reserve inventory (Inventory service) and charge a card (Payments service), each with its own database. Why not use a single distributed transaction, and how does a saga handle a payment failure?",
+      "rubric": [
+        "Two-phase commit across services couples availability (all participants must be up), holds locks across network calls, and is often unsupported by the datastores and brokers involved",
+        "A saga is a sequence of local transactions, each committing in its own service",
+        "On payment failure, run compensating actions in reverse, such as releasing the inventory reservation and marking the order failed",
+        "Coordinate by orchestration (central coordinator) or choreography (events); steps should be idempotent"
+      ],
+      "explanation": "2PC couples services: every participant must be up, locks are held across network round trips, and many stores and brokers do not support it. A saga runs local transactions in sequence: reserve inventory, then charge. If the charge fails, it runs compensations in reverse, releasing the reservation and marking the order failed. Steps must be idempotent and retryable.",
+      "learn": {
+        "summary": "Sagas replace distributed ACID transactions with local transactions plus compensating actions.",
+        "card": "When each service owns its own database, a single ACID transaction cannot span them without a distributed protocol like two-phase commit (2PC). The question has two parts. First, what costs does 2PC bring between independently deployed services? Second, the alternative pattern, a saga, breaks the work into steps that each commit locally. Think about how you would undo the earlier steps if a later one fails.",
+        "deepDive": "Why not 2PC: the coordinator and every participant must be available to commit, so one slow service stalls everyone. Locks are held through prepare and commit round trips. Kafka, most NoSQL stores and third-party APIs (like a card processor) cannot take part in XA transactions.\n\nSaga for an order:\n1. Orders: create order PENDING.\n2. Inventory: reserve items, committed locally.\n3. Payments: charge the card. This fails.\n4. Compensate: Inventory releases the reservation; Orders marks the order FAILED.\n\nOrchestration (an order saga coordinator sends commands) is easier to follow; choreography (services react to events) is more decoupled. Sagas give up isolation: other requests can see the reserved stock before the outcome is known. Design for that, for example with semantic locks such as a 'reserved' state."
+      }
+    },
+    {
+      "id": "ms-outbox-0005",
+      "tier": 3,
+      "kind": "mc",
+      "prompt": "A service writes an order to its database and then publishes `OrderCreated` to a broker. Sometimes the DB write succeeds but the publish is lost. Which pattern fixes this?",
+      "options": [
+        "Publish the event first, then write to the database",
+        "Wrap the DB write and the publish in a try/catch and retry the publish forever",
+        "Make the consumer poll the producer's database directly",
+        "Transactional outbox: write the event to an outbox table in the same DB transaction, and relay it to the broker separately"
+      ],
+      "answer": 3,
+      "explanation": "The outbox stores the event in the same local transaction as the business data, so both commit or neither does. A relay (a poller or change data capture) publishes outbox rows to the broker at least once; consumers deduplicate.",
+      "learn": {
+        "summary": "The transactional outbox makes 'update state and publish event' atomic using one local transaction plus an asynchronous relay.",
+        "card": "This is the dual-write problem. Two separate systems (database and broker) cannot be updated atomically without a distributed transaction, so a crash between the two writes leaves them out of sync. Think about how you could turn the event publish into part of the database transaction you already have, and deliver it to the broker afterwards.",
+        "deepDive": "Outbox:\n```sql\nBEGIN;\nINSERT INTO orders (...) VALUES (...);\nINSERT INTO outbox (id, topic, payload) VALUES (gen_random_uuid(), 'orders', '{...}');\nCOMMIT;\n```\nA relay reads new outbox rows, either by polling or by tailing the WAL with CDC such as Debezium, publishes them, and marks them sent. A crash after publish but before marking re-sends the event, so delivery is at-least-once and consumers must be idempotent, keyed by event id.\n\nWhy the others fail: publishing first can emit an event for an order that then fails to save. Retrying forever does not survive a process crash between the two steps. Polling another service's database couples schemas and breaks encapsulation."
+      }
+    },
+    {
+      "id": "ms-backpressure-0006",
+      "tier": 2,
+      "kind": "mc",
+      "prompt": "Service A calls service B with a 30-second timeout and 3 retries. B slows down under load. What is the most likely system-wide effect?",
+      "options": [
+        "B recovers faster because A waits patiently",
+        "Nothing changes, because timeouts only affect A's logs",
+        "Requests pile up in A, retries multiply load on B, and the slowdown cascades to A's callers",
+        "The load balancer automatically drops A's retries"
+      ],
+      "answer": 2,
+      "explanation": "Long timeouts tie up A's threads and connections while B is slow, and retries add up to 3x more load to the struggling B. A's own callers then time out, a cascading failure. Use short timeouts, a retry budget with jitter, and circuit breakers.",
+      "learn": {
+        "summary": "Long timeouts plus naive retries amplify load and spread failures; budgets, jitter and breakers contain them.",
+        "card": "Think about resources and multiplication. While a call to B waits, it holds a thread, connection or memory in A. If B gets slower, more calls are waiting at once. Each failed call is also retried several times. What does that do to B's load at the worst possible moment, and to anyone waiting on A?",
+        "deepDive": "When B's latency rises, A's in-flight requests grow (Little's law: concurrency = rate × latency). A's thread or connection pool fills, and A starts timing out its own callers. Meanwhile each timeout spawns retries, so B's offered load can reach 4× normal exactly when it is weakest. That is a retry storm.\n\nContainment:\n- Timeouts tuned to B's p99 latency, not 30 s.\n- A retry budget (for example, at most 10% extra traffic), exponential backoff with jitter, and retries only for idempotent calls.\n- Circuit breakers to fail fast once error rates spike.\n- Load shedding and bulkheads in B and A so one slow dependency cannot exhaust every worker.\n- Propagated deadlines, so downstream work stops when the caller has already given up."
+      }
+    },
+    {
+      "id": "ms-consumer-0007",
+      "tier": 4,
+      "kind": "free",
+      "prompt": "Three services must each process every `OrderPlaced` event at their own pace, and a new fourth service must be able to replay last week's events. Compare a Kafka topic with a classic work queue (e.g. RabbitMQ queue) for this.",
+      "rubric": [
+        "Kafka retains records after they are read; each service uses its own consumer group with independent offsets",
+        "A classic queue removes a message once one consumer acknowledges it, so fan-out needs one queue per subscriber (exchange/bindings)",
+        "Replay: Kafka lets the new service start from an older offset within retention; a classic queue cannot replay already-consumed messages",
+        "Trade-off noted: Kafka needs retention sizing and partition planning; queues offer per-message routing and acks simpler for task distribution"
+      ],
+      "explanation": "Kafka keeps records for the retention period, and each service reads with its own consumer group and offsets, so pace is independent. A new service can start from last week's offset. A classic queue deletes a message once acknowledged; fan-out needs a queue per subscriber, and consumed messages cannot be replayed. Queues fit task distribution; logs fit event streams.",
+      "learn": {
+        "summary": "Logs (Kafka) retain and let many consumer groups read independently and replay; queues delete on ack and suit work distribution.",
+        "card": "Two broker models are being compared. A log keeps records for a retention period, and readers track their own position. A queue hands each message to a consumer and deletes it once acknowledged. The question has two needs: several independent readers of the same events, and a newcomer reading history. Consider which model supports each without extra machinery.",
+        "deepDive": "Kafka: each service gets its own consumer group, and each group tracks its own offsets per partition. Inventory can be minutes behind while Email is caught up, with no interference. The new Analytics service can start at an older offset, for example with `--reset-offsets --to-datetime`, as long as the data is still within retention.\n\nRabbitMQ (classic queues): a message is removed when acked. For fan-out you bind one queue per service to a fanout exchange, and each queue holds its own copy. Messages consumed before a queue existed are gone, so there is no replay. RabbitMQ Streams adds log semantics, which shows the difference is the model, not the brand.\n\nTrade-offs: Kafka needs retention and disk sizing, and parallelism is capped by partition count. Queues offer per-message acks, priorities and flexible routing for job processing."
+      }
+    },
+    {
+      "id": "ms-boundaries-0008",
+      "tier": 5,
+      "kind": "mc",
+      "prompt": "Two services, Orders and Billing, call each other synchronously on almost every request, share a database table, and must always deploy together. What is the best next step?",
+      "options": [
+        "Add a service mesh to make the calls faster",
+        "Treat them as one bounded context: merge them, or redraw the boundary around the data each one owns",
+        "Split the shared table into two identical copies, one per service",
+        "Add a cache in front of each service to reduce calls"
+      ],
+      "answer": 1,
+      "explanation": "Chatty synchronous calls, a shared table and lockstep deploys mean a distributed monolith: the split adds network cost without independence. Redraw boundaries around data ownership (bounded contexts), merging the services if they are really one context.",
+      "learn": {
+        "summary": "Service boundaries should follow data ownership and bounded contexts; tight coupling across a network is a distributed monolith.",
+        "card": "A microservice split is meant to buy independent deployability and data ownership. The symptoms listed (constant calls back and forth, a shared table, lockstep deploys) suggest the split is not delivering either. Consider whether the fix is to make the coupling cheaper, or to change where the boundary sits.",
+        "deepDive": "These are the textbook signs of a distributed monolith: services that cannot change, deploy or scale independently, plus all the costs of a network between them (latency, partial failure, harder debugging).\n\nA mesh or caches treat symptoms. Calls get faster or rarer, but the coupling remains and caches add staleness. Copying the shared table into two creates two sources of truth that will drift.\n\nThe fix is a boundary decision. Identify which entities each service truly owns, using domain-driven design bounded contexts. If Orders and Billing share invariants that must change together, they are one context, and merging is legitimate. Otherwise move ownership so each table has a single owner, and replace synchronous chatter with events (Billing reacts to `OrderPlaced`) or a well-defined API for the few true cross-context needs."
+      }
+    }
+  ]
+}

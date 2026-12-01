@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>whetstone · settings</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script type="module" src="/js/settings.js"></script>
+  </head>
+  <body>
+    <main class="page">
+      <p class="notice"><a href="/">← back to quiz</a></p>
+      <h1>Settings</h1>
+      <p class="sub">Saved to ~/.claude/whetstone/config.json. A repo can override with .whetstone.json at its root.</p>
+      <form id="form" novalidate>
+        <section>
+          <h2>Topics</h2>
+          <div id="topics"></div>
+        </section>
+        <section>
+          <h2>Batch</h2>
+          <div class="field">
+            <label for="batchSize">Questions per turn</label><input type="number" id="batchSize" min="1" max="20" />
+          </div>
+          <div class="field">
+            <label for="diffQuestions">Repo / diff questions per turn</label
+            ><input type="number" id="diffQuestions" min="0" max="10" />
+          </div>
+          <div class="field">
+            <label for="openBrowser">Open the browser</label>
+            <select id="openBrowser">
+              <option value="first-turn">once per session</option>
+              <option value="every-turn">every turn (if no tab is open)</option>
+              <option value="never">never (use /whetstone open)</option>
+            </select>
+          </div>
+        </section>
+        <section>
+          <h2>Motion and sound</h2>
+          <div class="field">
+            <label for="animation">Animation</label>
+            <select id="animation">
+              <option value="full">full</option>
+              <option value="reduced">reduced</option>
+              <option value="off">off</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sound">Sound (soft whet, dry crack)</label><input type="checkbox" id="sound" />
+          </div>
+        </section>
+        <section>
+          <h2>Models</h2>
+          <div class="field">
+            <label for="model-generate">Question generation</label><input type="text" id="model-generate" />
+          </div>
+          <div class="field">
+            <label for="model-grade">Free-text grading</label><input type="text" id="model-grade" />
+          </div>
+          <div class="field">
+            <label for="dailyGenerationCap">Generation calls per day</label
+            ><input type="number" id="dailyGenerationCap" min="0" max="1000" />
+          </div>
+          <div class="field">
+            <small
+              >"small", "medium" and "large" map to haiku, sonnet and opus. Any model id `claude --model` accepts also
+              works.</small
+            >
+          </div>
+        </section>
+        <section>
+          <h2>Custom learning</h2>
+          <label for="learn">Free-form topics, one per line</label>
+          <textarea class="list" id="learn"></textarea>
+          <label for="sources">Sources, one per line: <code>topic | url-or-path</code></label>
+          <textarea class="list" id="sources"></textarea>
+        </section>
+        <div class="actions">
+          <button class="btn" type="submit">Save</button>
+          <span id="status" role="status"></span>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,163 @@
+# whetstone
+
+> Sharpen while Claude works.
+
+`whetstone` is a [Claude Code](https://claude.com/claude-code) plugin that turns agent wait time into software engineering practice. After `/whetstone on`, each prompt you send opens a short quiz batch in your browser, and you answer while Claude works. **Nothing ever blocks your next prompt.**
+
+Correct answers hone your blade from **Dull Knife** to **Keen Katana**. A low-poly red panda in the corner shows what Claude Code is doing: writing while it works, looking up with a `?` when it needs you, and curled up when it's idle.
+
+- **Topics:** databases, microservice architecture, algorithms, networking, system design and security, plus questions on **this repo's architecture** and on **the diff Claude just produced**.
+- **Formats:** multiple choice (instant feedback) and free text (graded against a rubric by `claude -p` in the background).
+- **Adaptive:** a level per topic and an overall level, with difficulty that follows your level and a Leitner review queue for misses.
+- **Extendable:** list topics or point at docs and URLs in config, and the quiz covers them.
+- **Local:** no accounts, no cloud sync. Data stays in `~/.claude/whetstone/`.
+
+## Requirements
+
+- Claude Code with plugin support
+- Node.js **20+** on your `PATH`
+- No npm install needed at runtime: zero runtime dependencies, and the compiled JS ships in `dist/`.
+
+## Install
+
+```text
+/plugin marketplace add <owner>/whetstone
+/plugin install whetstone@whetstone-local
+```
+
+Or, from a local clone:
+
+```text
+/plugin marketplace add /path/to/whetstone
+/plugin install whetstone@whetstone-local
+```
+
+## Use
+
+| Command             | What it does                                                                |
+| ------------------- | --------------------------------------------------------------------------- |
+| `/whetstone on`     | Start quiz mode for this session. The daemon starts and your browser opens. |
+| `/whetstone off`    | Stop quiz mode for this session.                                            |
+| `/whetstone skip`   | Clear the current batch (no XP for skipped questions).                      |
+| `/whetstone status` | Mode, unanswered count, rank and the quiz URL.                              |
+| `/whetstone open`   | Open the quiz tab.                                                          |
+| `/whetstone topics` | Topics, levels and format mix.                                              |
+| `/whetstone stop`   | Stop the background daemon.                                                 |
+
+One turn, start to finish:
+
+1. Submit a prompt. The `UserPromptSubmit` hook tells the daemon a turn started and returns fast.
+2. The daemon picks 5 questions (about 3 topic questions and 2 repo questions) and pushes them to the tab. Unanswered questions from earlier turns come first.
+3. You answer while Claude works. Multiple choice gives instant feedback; free text is graded in the background.
+4. When Claude finishes, the `Stop` hook triggers 2 questions about the diff it just made.
+5. Prompt again whenever you like.
+
+**Keyboard:** `1`–`4` select, `Enter` submit / next, `Ctrl/⌘+Enter` submit free text, `i` I don't know, `l` learn more, `s s` skip batch, `?` help.
+
+## How it works
+
+```
+┌──────────── Claude Code ────────────┐       ┌──────── daemon (Node, 127.0.0.1) ────────┐       ┌── browser tab ──┐
+│ SessionStart  UserPromptSubmit      │ POST  │ sessions · turns · batches · XP/levels   │  SSE  │ one question    │
+│ PreToolUse(AskUserQuestion)         │──────▶│ question pool (bank + repo + diff +      │──────▶│ red panda buddy │
+│ Notification  PostToolUse  Stop     │ <500ms│ custom) · grader · generators            │◀──────│ blade + stone   │
+│ SessionEnd   (thin hooks, exit 0)   │       │ spawns `claude -p` (WHETSTONE_INTERNAL=1) │ /api  │ edge bar        │
+└─────────────────────────────────────┘       └──────────────────────────────────────────┘       └─────────────────┘
+```
+
+- **Hooks** (`src/hooks/`) are thin clients. They post one event and exit 0, never call a model and never print. If the daemon is down, they queue the event in `~/.claude/whetstone/inbox/` and respawn it.
+- **The daemon** (`src/server/`) owns all state and every model call. It binds to `127.0.0.1` only, requires a per-install token, checks `Host` and `Origin`, sends no CORS headers, and serves a strict CSP.
+- **The page** (`web/`, `src/web/`) is vanilla TypeScript, compiled with no bundler and no framework. Model text is never parsed as HTML.
+- **No recursion:** every headless call runs with `WHETSTONE_INTERNAL=1`, `--tools ""` and no session persistence, and every hook exits immediately when that variable is set.
+
+### Question sources
+
+| Source                       | Generated                                                        | Validation                                     |
+| ---------------------------- | ---------------------------------------------------------------- | ---------------------------------------------- |
+| Bundled bank (`bank/*.json`) | Shipped, hand-written, with learn cards and deep dives           | `npm run validate:bank`                        |
+| Repo map                     | `claude -p` from a repo map, cached per HEAD sha                 | Evidence rule: must cite real `path:lines`     |
+| Turn diff                    | `claude -p` at `Stop`, from `git diff HEAD` plus untracked files | Evidence rule                                  |
+| Custom docs and URLs         | `claude -p` per heading chunk, cached by chunk hash              | A blind second pass must reach the same answer |
+| Custom learn topics          | `claude -p` per topic                                            | Schema and dedupe by claim                     |
+
+Generation instructions live in [`skills/question-gen/SKILL.md`](skills/question-gen/SKILL.md). Drop your own copy into `~/.claude/whetstone/skills/` to override it.
+
+### Leveling
+
+- XP per answer = tier base (10/15/20/30/40) × score. Answering after "I don't know" gives half XP; revealing the answer gives 0.
+- Topic level = `floor(sqrt(xp / 50))`. Overall level = `floor(sqrt(total / 150))`.
+- 20 ranks: Knife, Dagger, Short Sword, Longsword, Katana, each in Dull, Sharp, Razor and Keen.
+- Wrong answers never cost XP. Misses go to Leitner box 1 (due again after 2 batches), then box 2 (after 6), then graduate.
+
+## Configuration
+
+`~/.claude/whetstone/config.json` (or the `/settings` page). A repo can override it with `.whetstone.json` at its root.
+
+```json
+{
+  "batchSize": 5,
+  "diffQuestions": 2,
+  "models": { "generate": "small", "grade": "small" },
+  "topics": {
+    "databases": { "enabled": true, "freeTextRatio": 0.5 },
+    "microservices": { "enabled": true, "freeTextRatio": 0.5 },
+    "algorithms": { "enabled": true, "freeTextRatio": 0 }
+  },
+  "learn": ["Kafka consumer groups", "Rust ownership"],
+  "sources": [
+    { "url": "https://aws.amazon.com/what-is/apache-kafka/", "topic": "kafka" },
+    { "path": "~/notes/postgres-internals.md", "topic": "databases", "weight": 2 },
+    { "path": "~/.claude/whetstone/docs/", "topic": "custom" }
+  ],
+  "openBrowser": "first-turn",
+  "animation": "full",
+  "sound": false,
+  "dailyGenerationCap": 60,
+  "exclude": [".env*", "*.pem", "*.key", "secrets/"]
+}
+```
+
+- `models`: `small`, `medium` and `large` map to haiku, sonnet and opus. Any id that `claude --model` accepts also works.
+- `openBrowser`: `first-turn` (default), `every-turn` (only if no tab is connected) or `never` (use `/whetstone open`).
+- `askingFallbackSec`: if set, mid-turn silence of this many seconds shows the buddy's `?`. Off by default, since the hooks report it directly.
+- PDF sources need `pdftotext` (poppler) on `PATH`. Markdown, text files and URLs need nothing extra.
+
+## Privacy
+
+Code snippets and diffs go to `claude -p` on **your existing Claude account**, the same as normal Claude Code use. Nothing goes anywhere else, apart from fetching the URL sources you list. Paths matching `exclude` are stripped from repo maps and diffs before any model call. Progress, docs and caches stay in `~/.claude/whetstone/`:
+
+```
+config.json   progress.json   sessions.json   queues.json
+docs/  skills/  repos/<id>/  custom/  cache/  logs/  backups/
+```
+
+## Development
+
+```bash
+npm ci
+npm run build        # src/ → dist/ (commit dist/: plugins install straight from git)
+npm test             # unit + integration (real daemon, real hook processes)
+npm run check        # typecheck, lint, format, test, bank validation
+```
+
+- TypeScript strict mode, ESM, Node 20+, zero runtime dependencies.
+- `dist/` is committed on purpose, and CI fails if it is stale.
+- Run the daemon by hand with `WHETSTONE_HOME=/tmp/ws npm run daemon`.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for adding bank questions and topics.
+
+## Art
+
+The buddy, blades, whetstone and edge bar are hand-built low-poly SVG in an N64 flat-shaded style, animated with CSS `steps()` timing. They are vector stand-ins for the planned pre-rendered sprite sheets (the red panda model and rig from Panda Shorts, rendered in Blender). The swap point is `src/web/art.ts`.
+
+## Status
+
+v0.1. Every milestone in the [design doc](docs/design.md) has a first implementation. Still open:
+
+- The bank has 8 questions per topic; the target is 40.
+- Pre-rendered sprite sheets to replace the vector art.
+- Windows support is tested but best-effort.
+
+## License
+
+[MIT](LICENSE)

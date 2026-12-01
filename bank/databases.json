@@ -1,0 +1,151 @@
+{
+  "topic": "databases",
+  "questions": [
+    {
+      "id": "db-idx-0001",
+      "tier": 1,
+      "kind": "mc",
+      "prompt": "A query filters `WHERE email = ?` on a 10-million-row `users` table with no index on `email`. What does the database most likely do?",
+      "options": [
+        "Scan every row in the table and compare each email",
+        "Use the primary key index to jump to the row",
+        "Cache the table in memory and binary-search it",
+        "Reject the query until an index is created"
+      ],
+      "answer": 0,
+      "explanation": "Without an index on the filtered column, the planner has no structure to look rows up by email, so it falls back to a sequential (full table) scan, checking every row.",
+      "learn": {
+        "summary": "Indexes let a database find rows by a column value without scanning the whole table.",
+        "card": "This question is about what a database does when it has no shortcut to find rows. An index is a separate sorted structure (usually a B-tree) mapping column values to row locations, much like a book's index maps terms to pages. When a query filters on a column, the planner checks whether an index on that column exists. Think about what the only remaining option is when no such structure exists for `email`.",
+        "deepDive": "With no index on `email`, the planner's only access path is a sequential scan: read every page of the table and test each row's email. That is O(n) and, for 10 million rows, can mean reading gigabytes.\n\nThe primary key index does not help, because it is keyed by `id`, not `email`. Databases do not binary-search heap tables, since rows are not stored sorted by arbitrary columns. They also never refuse a query for lack of an index; they just run it slowly.\n\nExample in Postgres:\n```sql\nEXPLAIN SELECT * FROM users WHERE email = 'a@b.c';\n-- Seq Scan on users  (cost=0.00..229000.00 rows=1)\nCREATE INDEX users_email_idx ON users (email);\n-- Index Scan using users_email_idx on users\n```\nAfter the index exists, the lookup is O(log n): a few page reads."
+      }
+    },
+    {
+      "id": "db-acid-0002",
+      "tier": 1,
+      "kind": "mc",
+      "prompt": "Which ACID property guarantees that a transfer debiting one account and crediting another either fully happens or not at all?",
+      "options": [
+        "Consistency",
+        "Isolation",
+        "Atomicity",
+        "Durability"
+      ],
+      "answer": 2,
+      "explanation": "Atomicity means a transaction is all-or-nothing: if any statement fails or the system crashes mid-way, every change in the transaction is rolled back.",
+      "learn": {
+        "summary": "ACID: Atomicity (all or nothing), Consistency (constraints hold), Isolation (concurrent transactions do not interfere), Durability (committed data survives crashes).",
+        "card": "ACID names four guarantees a transactional database gives. One is about grouping several writes so they act as a single unit. Another is about keeping data valid under rules and constraints. A third is about concurrent transactions not seeing each other's half-done work. The last is about committed data surviving a crash. The question asks which one covers 'both writes happen, or neither does'.",
+        "deepDive": "Atomicity is the all-or-nothing guarantee. The database keeps an undo or write-ahead log so a failed or interrupted transaction can be rolled back completely.\n\nConsistency means a transaction moves the database from one valid state to another (constraints, foreign keys, checks). It relies on atomicity but is a different promise. Isolation controls what concurrent transactions can observe of each other (read committed, repeatable read, serializable). Durability means once COMMIT returns, the change survives power loss, usually because the WAL is fsynced.\n\n```sql\nBEGIN;\nUPDATE accounts SET balance = balance - 100 WHERE id = 1;\nUPDATE accounts SET balance = balance + 100 WHERE id = 2;\nCOMMIT; -- a crash before this line undoes the first UPDATE\n```"
+      }
+    },
+    {
+      "id": "db-norm-0003",
+      "tier": 2,
+      "kind": "free",
+      "prompt": "An `orders` table stores `customer_name` and `customer_email` on every order row. Explain one anomaly this denormalized design causes and how normalizing fixes it.",
+      "rubric": [
+        "Names an anomaly: update anomaly (changing an email requires updating many rows, risking inconsistency), or insert/delete anomaly",
+        "Fix: move customer data to a separate customers table with a primary key",
+        "Orders reference the customer by a foreign key (customer_id) so each fact is stored once"
+      ],
+      "explanation": "Customer details repeat on every order, so changing an email means updating many rows, and missing one leaves conflicting data (update anomaly). Normalizing moves customers into their own table keyed by `customer_id`; orders hold only that foreign key, so each fact is stored once.",
+      "learn": {
+        "summary": "Normalization stores each fact once, avoiding update, insert and delete anomalies caused by duplicated data.",
+        "card": "Normalization is the practice of structuring tables so each fact lives in exactly one place. When the same fact (like a customer's email) is copied into many rows, keeping the copies in sync becomes your job, and things go wrong when you forget. The question asks you to name one such failure ('anomaly') and the table change that removes the duplication.",
+        "deepDive": "Three classic anomalies come from duplication. Update anomaly: a customer changes email, and you must update every order row; miss one and the data disagrees. Insert anomaly: you cannot record a customer until they place an order, because customer data only lives on orders. Delete anomaly: deleting a customer's last order deletes the only record of the customer.\n\nThe fix is to decompose:\n```sql\nCREATE TABLE customers (id bigint PRIMARY KEY, name text, email text UNIQUE);\nCREATE TABLE orders (id bigint PRIMARY KEY,\n  customer_id bigint REFERENCES customers(id), total numeric);\n```\nNow an email change touches one row. The trade-off is joins on read; read-heavy systems sometimes denormalize on purpose and accept the sync cost, for example in a materialized view."
+      }
+    },
+    {
+      "id": "db-iso-0004",
+      "tier": 2,
+      "kind": "mc",
+      "prompt": "Transaction A reads a row's balance, transaction B updates and commits it, then A reads the same row again and sees a different value. Which phenomenon is this?",
+      "options": [
+        "Non-repeatable read",
+        "Dirty read",
+        "Phantom read",
+        "Lost update"
+      ],
+      "answer": 0,
+      "explanation": "A non-repeatable read is when the same row read twice in one transaction returns different committed values because another transaction modified it in between. Repeatable Read isolation prevents it.",
+      "learn": {
+        "summary": "Isolation anomalies: dirty read (uncommitted data), non-repeatable read (a row changes between reads), phantom (the set of matching rows changes), lost update (concurrent writes overwrite each other).",
+        "card": "Isolation levels are defined by which read anomalies they allow. The anomalies differ in what changed between two reads: data that was never committed, the value of one specific row, or the set of rows a query matches. Here B committed before A's second read, and it is the same single row both times. Match that to the right name.",
+        "deepDive": "Dirty read: A sees B's uncommitted change (not the case here, since B committed). Non-repeatable read: the same row, read twice, returns different committed values. This is our case. Phantom read: re-running a range query returns new or missing rows because another transaction inserted or deleted matching rows. Lost update: two transactions read then write the same row and one write silently overwrites the other.\n\nIn SQL standard terms, READ COMMITTED allows non-repeatable reads; REPEATABLE READ forbids them; SERIALIZABLE forbids phantoms too. Postgres's REPEATABLE READ uses a snapshot taken at the first statement, so A would see the old balance both times:\n```sql\nBEGIN ISOLATION LEVEL REPEATABLE READ;\nSELECT balance FROM accounts WHERE id = 1; -- 100\n-- B commits balance = 50\nSELECT balance FROM accounts WHERE id = 1; -- still 100\n```"
+      }
+    },
+    {
+      "id": "db-cover-0005",
+      "tier": 3,
+      "kind": "free",
+      "prompt": "A hot query is `SELECT status, created_at FROM orders WHERE customer_id = ? ORDER BY created_at DESC LIMIT 20`. Propose an index and explain why it makes this query fast.",
+      "rubric": [
+        "Composite index leading with customer_id, then created_at (e.g. (customer_id, created_at DESC))",
+        "Equality column first lets the index seek directly to one customer's entries",
+        "Second column already in sorted order, so no separate sort step; LIMIT stops after 20 entries",
+        "Optionally include status (covering / INCLUDE) to allow an index-only scan without heap lookups"
+      ],
+      "explanation": "Index `(customer_id, created_at DESC)`, optionally `INCLUDE (status)`. The equality column first lets the engine seek to one customer; entries are already ordered by created_at, so it reads the first 20 and stops with no sort. Including status makes it covering, so no table lookups are needed.",
+      "learn": {
+        "summary": "Composite index column order: equality predicates first, then the sort/range column; covering indexes avoid heap lookups.",
+        "card": "A B-tree index on several columns is sorted by the first column, then by the second within each first-column value, and so on. A query has two needs here: find one customer's rows, and return them newest first, only 20 of them. Think about which column order lets a single index satisfy both the lookup and the ordering. Also consider whether the table itself must be read at all.",
+        "deepDive": "A composite B-tree on `(customer_id, created_at DESC)` groups each customer's entries together, sorted newest first. The engine seeks to `customer_id = ?`, walks 20 entries, and stops. No sort node, no scan of older orders.\n\nReversing the order, `(created_at, customer_id)`, would force scanning recent orders from every customer. An index on `customer_id` alone finds the rows but must sort them all to return the top 20.\n\nCovering: if the index also stores `status`, the engine never visits the table (heap):\n```sql\nCREATE INDEX orders_cust_created_idx\n  ON orders (customer_id, created_at DESC) INCLUDE (status);\n-- Index Only Scan using orders_cust_created_idx\n```\nCost: every insert updates the index, and wider indexes use more memory. Index the hot paths, not every column."
+      }
+    },
+    {
+      "id": "db-mvcc-0006",
+      "tier": 3,
+      "kind": "mc",
+      "prompt": "In an MVCC database such as PostgreSQL, why do readers not block writers?",
+      "options": [
+        "Readers take shared locks that writers are allowed to ignore",
+        "Writers queue their changes until all readers finish",
+        "Reads are served from a replica, so the primary never sees them",
+        "Each transaction reads a snapshot of row versions, and writers create new versions instead of overwriting in place"
+      ],
+      "answer": 3,
+      "explanation": "MVCC keeps multiple versions of a row. A write creates a new version; readers see the version visible to their snapshot. Neither needs to wait for the other, at the cost of cleaning up old versions later (VACUUM).",
+      "learn": {
+        "summary": "Multi-version concurrency control keeps old row versions so each transaction reads a consistent snapshot without locking out writers.",
+        "card": "MVCC stands for multi-version concurrency control. The key idea is in the name: instead of one copy of each row protected by locks, the database can keep more than one version of a row at once. Each transaction is shown the versions that match the moment it started. Think about what a writer does to a row under that scheme, and why a reader would not have to wait for it.",
+        "deepDive": "Under MVCC, an UPDATE writes a new row version tagged with the writer's transaction id and marks the old one as superseded. A reader uses its snapshot (which transactions were committed when it started) to decide which version is visible. So a long report and a stream of updates run side by side without blocking.\n\nShared locks that writers ignore would make locks pointless. Queuing writers until readers finish is exactly what MVCC avoids. Replicas are a deployment choice and not why MVCC works.\n\nCosts: old versions pile up and must be reclaimed. Postgres does this with VACUUM; long-running transactions hold back cleanup and cause table bloat. Writers still block other writers on the same row, so two concurrent UPDATEs to one row serialize."
+      }
+    },
+    {
+      "id": "db-shard-0007",
+      "tier": 4,
+      "kind": "free",
+      "prompt": "You shard a multi-tenant SaaS database by `tenant_id`. Give one benefit of this shard key and one problem you should expect, with a mitigation for the problem.",
+      "rubric": [
+        "Benefit: most queries are scoped to one tenant, so they hit a single shard (no scatter-gather), and tenant data stays co-located for joins and transactions",
+        "Problem: hot spots / skew from very large tenants, or cross-tenant queries (analytics) becoming scatter-gather",
+        "Mitigation: move or isolate big tenants on dedicated shards, use a directory/lookup for placement, or send analytics to a separate warehouse"
+      ],
+      "explanation": "Tenant-scoped queries and transactions stay on one shard. But tenant sizes are skewed: one huge tenant can overload its shard, and cross-tenant reports must fan out. Mitigate with directory-based placement that can move or isolate whale tenants, and run cross-tenant analytics on a replicated warehouse.",
+      "learn": {
+        "summary": "A good shard key matches the dominant access pattern; skewed keys create hot shards, and queries across keys become scatter-gather.",
+        "card": "Sharding splits one logical database across machines using a shard key. Choosing the key is a trade-off. It should match how most queries look up data, so each query touches one shard. But data is rarely spread evenly across key values, and some queries do not filter by the key at all. The question asks for one upside of using tenant id, one realistic downside, and how you would soften it.",
+        "deepDive": "Benefit: in SaaS nearly every request is tenant-scoped, so routing by `tenant_id` sends it to exactly one shard. Joins and transactions within a tenant stay local, and per-tenant backups, exports or deletions are simple.\n\nProblem 1, skew: tenant sizes follow a power law. One enterprise customer can be 100× the median and saturate its shard. Mitigation: use a directory (lookup table from tenant to shard) instead of pure hashing, so a whale can move to a dedicated shard. You can also sub-shard it by a second key.\n\nProblem 2, cross-tenant queries: admin dashboards and analytics must scatter-gather across all shards. Mitigation: stream changes (CDC) into a warehouse built for those scans.\n\nProblem 3, rebalancing: moving a tenant needs a copy-then-cutover with dual writes or a brief write freeze."
+      }
+    },
+    {
+      "id": "db-replag-0008",
+      "tier": 5,
+      "kind": "free",
+      "prompt": "Users update their profile, get redirected, and sometimes see the old values. Reads go to async replicas. Design a fix that keeps most reads on replicas, and state its trade-off.",
+      "rubric": [
+        "Identifies replication lag on async replicas as the cause (read-your-writes violation)",
+        "Read-your-writes strategy: route the user's reads to the primary for a short window after their write, or pin by session/user",
+        "Alternative or refinement: track the write's LSN/GTID and read from a replica only once it has replayed that position",
+        "Trade-off: more primary load or added latency/complexity; only the writing user gets the guarantee, not other users"
+      ],
+      "explanation": "Async replicas lag, which breaks read-your-writes. After a user writes, remember the commit position (LSN) or a timestamp in their session. Route that user's reads to a replica that has caught up to it, or to the primary for a few seconds. Most traffic stays on replicas; the cost is extra primary load and routing complexity.",
+      "learn": {
+        "summary": "Asynchronous replication causes lag; read-your-writes consistency can be restored per user by routing on write position or recency.",
+        "card": "With asynchronous replication, the primary commits a write before replicas apply it, so replicas trail by milliseconds to seconds. A user who writes and immediately reads from a replica may not see their own change. The guarantee they expect has a name: read-your-writes. The question asks for a routing rule that restores it for the writer without moving all reads back to the primary.",
+        "deepDive": "Cause: async replicas apply the WAL after the primary commits. A redirect fires a read within a few milliseconds, often before the replica catches up.\n\nFix options, cheapest first:\n1. Recency pinning. After a write, set a session flag `read_primary_until = now + 5s`. That user's reads go to the primary briefly. Simple, but it guesses at lag.\n2. Position tracking. Return the commit LSN (Postgres `pg_current_wal_lsn()`, MySQL GTID) with the write and store it in the session. For reads, pick a replica whose replay position is at least that LSN; if none is, use the primary. This is exact.\n3. Synchronous or quorum replication for critical tables, at a latency cost on every write.\n\nTrade-off: only the writing user gets the guarantee. Other users may still see stale data (that is eventual consistency). The primary also absorbs extra reads after bursts of writes."
+      }
+    }
+  ]
+}

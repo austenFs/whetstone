@@ -1,0 +1,40 @@
+{
+  "name": "whetstone",
+  "version": "0.1.0",
+  "description": "Claude Code plugin that turns agent wait time into software engineering practice.",
+  "license": "MIT",
+  "author": "Austen",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "claude-code",
+    "plugin",
+    "quiz",
+    "learning",
+    "spaced-repetition"
+  ],
+  "scripts": {
+    "build": "npm run clean && tsc -p tsconfig.json && tsc -p tsconfig.web.json",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "pretest": "npm run build && node -e \"require('fs').rmSync('.test-build',{recursive:true,force:true})\" && tsc -p tsconfig.test.json",
+    "test": "node scripts/run-tests.mjs",
+    "validate:bank": "node dist/server/validate-bank.js",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run validate:bank",
+    "daemon": "node dist/server/index.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@types/node": "^22.20.7",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

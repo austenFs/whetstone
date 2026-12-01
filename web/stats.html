@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>whetstone · stats</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script type="module" src="/js/stats.js"></script>
+  </head>
+  <body>
+    <main class="page" id="main">
+      <p class="notice"><a href="/">← back to quiz</a></p>
+      <h1>Stats</h1>
+      <p class="sub" id="overall">Loading…</p>
+      <div class="stat-grid" id="stat-grid"></div>
+      <section>
+        <h2>Topics</h2>
+        <div id="topics"></div>
+      </section>
+      <section>
+        <h2>Last 30 days</h2>
+        <div class="spark-row" id="last30" aria-label="Questions answered per day"></div>
+      </section>
+      <section>
+        <h2>The ladder</h2>
+        <div class="ladder" id="ladder"></div>
+      </section>
+    </main>
+  </body>
+</html>

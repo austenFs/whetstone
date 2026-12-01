@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "whetstone-local",
+  "description": "Local marketplace for the whetstone plugin",
+  "owner": {
+    "name": "Austen"
+  },
+  "plugins": [
+    {
+      "name": "whetstone",
+      "description": "Turns agent wait time into software engineering practice.",
+      "source": "./",
+      "category": "learning"
+    }
+  ]
+}

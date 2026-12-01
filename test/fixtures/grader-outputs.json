@@ -1,0 +1,27 @@
+[
+  {
+    "name": "clean full marks",
+    "raw": "{\"score\": 1, \"hit\": [\"a\", \"b\"], \"missed\": [], \"feedback\": \"Covers both points.\"}",
+    "expect": { "score": 1, "hit": 2, "missed": 0, "maxFeedbackWords": 40 }
+  },
+  {
+    "name": "fenced, off-grid score snaps to quarter",
+    "raw": "```json\n{\"score\": 0.6, \"hit\": [\"a\"], \"missed\": [\"b\"], \"feedback\": \"Good start; you missed the trade-off.\"}\n```",
+    "expect": { "score": 0.5, "hit": 1, "missed": 1, "maxFeedbackWords": 40 }
+  },
+  {
+    "name": "prose around JSON, string score",
+    "raw": "Here is the grade:\n{\"score\": \"0.75\", \"hit\": [\"a\", \"b\", \"c\"], \"missed\": [\"d\"], \"feedback\": \"Nearly complete.\"}\nThanks!",
+    "expect": { "score": 0.75, "hit": 3, "missed": 1, "maxFeedbackWords": 40 }
+  },
+  {
+    "name": "out of range score clamps, long feedback truncates",
+    "raw": "{\"score\": 7, \"hit\": [], \"missed\": [\"a\", \"b\"], \"feedback\": \"one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven twentyeight twentynine thirty thirtyone thirtytwo thirtythree thirtyfour thirtyfive thirtysix thirtyseven thirtyeight thirtynine forty fortyone fortytwo\"}",
+    "expect": { "score": 1, "hit": 0, "missed": 2, "maxFeedbackWords": 40 }
+  },
+  {
+    "name": "missing fields default safely",
+    "raw": "{\"feedback\": \"No score given\"}",
+    "expect": { "score": 0, "hit": 0, "missed": 0, "maxFeedbackWords": 40 }
+  }
+]
