@@ -8,7 +8,7 @@ import type { AnswerResult, BatchItem, BuddyState, LearnResponse, ViewState } fr
 const STATUS_TEXT: Record<BuddyState, string> = {
   writing: 'Claude is working',
   asking: 'Claude needs you',
-  idle: 'Idle',
+  idle: 'Claude is ready',
 };
 const TOPIC_LABEL: Record<string, string> = {
   databases: 'Databases',

@@ -5,7 +5,7 @@ import { bladeIconSvg, faviconSvg, ticks } from './art.js';
 const STATUS_TEXT = {
     writing: 'Claude is working',
     asking: 'Claude needs you',
-    idle: 'Idle',
+    idle: 'Claude is ready',
 };
 const TOPIC_LABEL = {
     databases: 'Databases',

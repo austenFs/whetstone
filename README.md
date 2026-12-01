@@ -4,7 +4,7 @@
 
 `whetstone` is a [Claude Code](https://claude.com/claude-code) plugin that turns agent wait time into software engineering practice. After `/whetstone on`, each prompt you send opens a short quiz batch in your browser, and you answer while Claude works. **Nothing ever blocks your next prompt.**
 
-Correct answers hone your rank from **Dull Knife** to **Keen Katana**. A status indicator in the top bar shows what Claude Code is doing (working, needs you, or idle), so you know when to go back to the terminal.
+Correct answers hone your rank from **Dull Knife** to **Keen Katana**. A status indicator in the top bar shows what Claude Code is doing (working, needs you, or ready), so you know when to go back to the terminal.
 
 - **Topics:** databases, microservice architecture, algorithms, networking, system design and security, plus questions on **this repo's architecture** and on **the diff Claude just produced**.
 - **Formats:** multiple choice (instant feedback) and free text (graded against a rubric by `claude -p` in the background).
