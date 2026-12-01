@@ -883,7 +883,7 @@ function renderSide(): void {
           class: 'btn',
           id: 'side-refresh',
           disabled: !ui.cfgDirty || !on,
-          title: on ? 'Swap unanswered questions for ones that match your settings' : 'Resume the quiz to refresh',
+          title: on ? 'Replace every unanswered question with a fresh set' : 'Resume the quiz to refresh',
           onclick: () => void refreshQuestions(),
         },
         'Refresh questions',

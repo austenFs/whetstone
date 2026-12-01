@@ -230,22 +230,22 @@ export class Daemon {
         this.broadcast(s.id);
     }
     /**
-     * Re-pick the untouched unanswered questions with the current config (after a
-     * topic or format change). Questions you opened a learn card or chat for stay.
+     * Replace every unanswered question with a fresh batch picked under the current
+     * config (after a topic or format change). Answered questions, and ones still
+     * being graded, stay.
      */
     refresh(id) {
         const s = this.sessions.get(id);
         if (!s || s.mode !== 'on')
             throw new HttpError(409, 'the quiz is off for this session');
-        const untouched = (i) => i.status === 'pending' && !i.learnedFirst;
-        const keep = s.items.filter((i) => !untouched(i));
+        const keep = s.items.filter((i) => i.status !== 'pending');
         const picks = selectQuestions({
             progress: this.progress,
             config: this.configFor(s),
             pool: this.poolFor(s),
             repoQuestions: this.repoQuestionsFor(s),
-            carried: keep.filter((i) => i.status === 'pending').length,
-            // Avoid handing back the questions being replaced, as long as there are others.
+            carried: 0,
+            // Never hand back a question that is on screen now.
             exclude: new Set(s.items.map((i) => i.q.id)),
         });
         s.items = [...keep, ...picks.map((q) => this.toItem(q, s.turn.n))];

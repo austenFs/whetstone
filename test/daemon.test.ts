@@ -150,7 +150,11 @@ describe('quiz flow', () => {
     expect(pending(v)).toHaveLength(before.length - 1);
     expect((await request(d, 'POST', '/api/skip-question', { session: S, qid: first })).status).toBe(404);
 
-    // Only databases on, then refresh: every untouched question is replaced with a databases one.
+    // Open the learn card on the current question: Refresh still replaces it.
+    const current = pending(v)[0]!.q.id;
+    expect((await request(d, 'POST', '/api/learn', { session: S, qid: current, kind: 'card' })).status).toBe(200);
+
+    // Only databases on, then refresh: every unanswered question is replaced with a databases one.
     const cfg = (await request(d, 'GET', '/api/config')).json() as {
       topics: Record<string, { freeTextRatio: number }>;
     };
@@ -162,6 +166,7 @@ describe('quiz flow', () => {
     expect(refreshed.added).toBeGreaterThan(0);
     v = await state();
     expect(new Set(pending(v).map((i) => i.q.topic))).toEqual(new Set(['databases']));
+    expect(v.items.map((i) => i.q.id)).not.toContain(current); // the question on screen was replaced
   });
 
   test('off stops new batches but keeps unanswered questions', async () => {
