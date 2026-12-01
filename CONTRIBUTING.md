@@ -9,7 +9,7 @@ npm ci
 npm run check
 ```
 
-Node 20+ is required. The plugin itself has **zero runtime dependencies**; keep it that way. Dev dependencies are fine.
+Node 20+ is required to run the plugin; the test script needs Node 20.11 or newer (it passes `--disable-warning`). The plugin itself has **zero runtime dependencies**; keep it that way. Dev dependencies are fine.
 
 ## Ground rules
 
@@ -19,6 +19,22 @@ Node 20+ is required. The plugin itself has **zero runtime dependencies**; keep 
 - **No inline styles or scripts.** The page runs under a strict CSP. Use classes, or `element.style` from TypeScript.
 - **Local only.** The daemon binds to `127.0.0.1` and checks the token, `Host` and `Origin` on every request. Don't weaken that.
 - **Tests.** Pure logic gets unit tests; anything touching hooks or HTTP gets an integration test that uses a temp `WHETSTONE_HOME` (see `test/integration-helpers.ts`).
+
+## Tests
+
+Tests are written in TypeScript under `test/` and run with [Jest](https://jestjs.io/).
+
+- Import the test API explicitly: `import { describe, expect, test } from '@jest/globals';`. The suite is native ESM, so Jest's injected globals are not used.
+- Name files `*.test.ts`. Shared builders live in `test/helpers.ts` (`makeQuestion`, `config`, a seeded `rng`).
+- Prefer `test.each` over loops of assertions, so a failure names the case that broke.
+- There is no ts-jest. `npm test` compiles `test/` with `tsc -p tsconfig.test.json` into `.test-build/` and Jest runs that output (see `jest.config.js`). Type errors therefore fail the build before any test runs.
+- Integration tests spawn the real daemon (`dist/server/index.js`) and real hook processes, so `npm test` always rebuilds `dist/` first. The default per-test timeout is 20 s.
+
+```bash
+npm test                      # everything
+npm test -- hooks             # only files whose path matches "hooks"
+npm test -- -t "Leitner"      # only tests whose name matches
+```
 
 ## Adding bank questions
 

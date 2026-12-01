@@ -20,7 +20,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.mjs', 'eslint.config.js'],
+    files: ['scripts/**/*.mjs', 'eslint.config.js', 'jest.config.js'],
     languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
   },
   {

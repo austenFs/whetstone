@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Tests now run on Jest instead of `node:test`. They use `expect` matchers, are grouped with `describe`, and use `test.each` for table cases. `scripts/run-tests.mjs` is gone. `npm test` still compiles the tests with `tsc` first.
+- Build scripts: `build:watch`, `check:dist` (replaces the inline CI shell step, so it also runs on Windows) and `check:version` (package.json and plugin.json must agree; part of `npm run check`).
+- Docs: Jest setup in README and CONTRIBUTING, and the plugin layout in the design doc now matches the repo.
+
 ## [0.1.0] - 2026-11-30
 
 ### Added

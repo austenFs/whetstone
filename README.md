@@ -21,7 +21,7 @@ Correct answers hone your rank from **Dull Knife** to **Keen Katana**. A status 
 ## Install
 
 ```text
-/plugin marketplace add <owner>/whetstone
+/plugin marketplace add austenFs/whetstone
 /plugin install whetstone@whetstone-local
 ```
 
@@ -135,10 +135,21 @@ docs/  skills/  repos/<id>/  custom/  cache/  logs/  backups/
 ```bash
 npm ci
 npm run build        # src/ → dist/ (commit dist/: plugins install straight from git)
-npm test             # unit + integration (real daemon, real hook processes)
-npm run check        # typecheck, lint, format, test, bank validation
+npm run build:watch  # rebuild dist/ on change (daemon, hooks, CLI and web)
+npm test             # Jest: unit + integration (real daemon, real hook processes)
+npm run check        # version, typecheck, lint, format, test, bank validation
 ```
 
+| Script                  | What it does                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| `npm run build`         | Clean `dist/`, then compile the Node and web TypeScript projects into it.        |
+| `npm run build:watch`   | Both projects in `tsc --watch` mode. Restart the daemon to pick up server edits. |
+| `npm run check:dist`    | Build, then fail if `dist/` differs from what is committed. CI runs this.        |
+| `npm run check:version` | Fail unless `package.json` and `.claude-plugin/plugin.json` versions match.      |
+| `npm run check`         | Everything CI runs on each OS, apart from the `dist/` check.                     |
+| `npm run daemon`        | Start the daemon in the foreground.                                              |
+
+- Tests use [Jest](https://jestjs.io/). `npm test` builds `dist/`, compiles `test/` with `tsc` into `.test-build/`, then runs Jest on the compiled ESM. Pass Jest options after `--`, for example `npm test -- levels` or `npm test -- -t "Leitner"`.
 - TypeScript strict mode, ESM, Node 20+, zero runtime dependencies.
 - `dist/` is committed on purpose, and CI fails if it is stale.
 - Run the daemon by hand with `WHETSTONE_HOME=/tmp/ws npm run daemon`.

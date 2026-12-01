@@ -78,15 +78,18 @@ Hooks post events to the daemon. The accented `UserPromptSubmit` hook starts eac
 ```
 whetstone/
   .claude-plugin/plugin.json
-  commands/whetstone.md        /whetstone slash command
-  hooks/hooks.json        7 hooks, each runs a node script
-  hooks/*.js              thin clients, exit 0 after 500 ms
-  server/                 daemon: http, SSE, queue, grader, repo map
-  web/                    index.html, app.js, style.css, stats, settings
-  web/assets/             panda sprite sheets, blade renders
+  commands/whetstone.md   /whetstone slash command, runs dist/cli/whetstone.js
+  hooks/hooks.json        7 hooks, each runs dist/hooks/hook.js <Event>
+  src/cli/                the /whetstone CLI
+  src/hooks/              thin clients, exit 0 within 500 ms (route.ts maps events)
+  src/server/             daemon: http, SSE, routes, selection, grader, generators, repo map
+  src/shared/             types and on-disk store shared by hooks and daemon
+  src/web/                browser code: app, stats, settings, art (no framework)
+  web/                    index.html, stats.html, settings.html, style.css
+  dist/                   compiled JS, committed because plugins install from git
   skills/question-gen/    SKILL.md for question generation
   bank/*.json             bundled questions by topic and tier
-  test/                   hook loop test, grader fixtures
+  test/                   Jest suites: units, hook loop, real-daemon flow, grader fixtures
 ```
 
 **Runtime.** Node 20 or newer on PATH and zero npm dependencies. If Node is missing, `/whetstone status` says so and the hooks do nothing.
