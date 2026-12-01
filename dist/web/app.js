@@ -27,6 +27,11 @@ const ui = {
     drafts: new Map(),
     /** Learn chat history per question id. Lives in the tab only. */
     chats: new Map(),
+    /** Question settings shown in the side panel (shared with /settings). */
+    cfg: null,
+    /** Settings changed since the batch was picked: the Refresh button is live. */
+    cfgDirty: false,
+    cfgNote: '',
     /** Question id whose chat reply is on its way. */
     chatBusy: null,
     prevStatus: new Map(),
@@ -42,6 +47,7 @@ const statusEl = $('#status');
 const toastEl = $('#toast');
 const sheetEl = $('#sheet');
 const switchEl = $('#session-switch');
+const sideEl = $('#side');
 // ---------- helpers ----------
 const topicLabel = (t) => TOPIC_LABEL[t] ?? t.replace(/(^|[-_ ])(\w)/g, (_m, s, c) => `${s ? ' ' : ''}${c.toUpperCase()}`);
 const pending = (v) => v.items.filter((i) => i.status === 'pending');
@@ -87,6 +93,20 @@ function announce(result) {
         toast(`${topicLabel(result.topicLevelUp.topic)} is now Lv ${result.topicLevelUp.level} · ${result.topicLevelUp.rank}`);
 }
 // ---------- top bar ----------
+const BUDDY_WORD = { writing: 'working', asking: 'needs you', idle: 'idle' };
+function ago(ms) {
+    const min = Math.round((Date.now() - ms) / 60_000);
+    if (min < 1)
+        return 'now';
+    if (min < 60)
+        return `${min}m ago`;
+    const hr = Math.round(min / 60);
+    return hr < 24 ? `${hr}h ago` : `${Math.round(hr / 24)}d ago`;
+}
+/** "whetstone · working · now": a folder name alone can't tell two sessions in one repo apart. */
+function sessionLabel(s) {
+    return `${s.label} · ${BUDDY_WORD[s.buddy]} · ${ago(s.lastSeen)}`;
+}
 function renderTop() {
     const v = ui.view;
     if (!v)
@@ -121,7 +141,7 @@ function renderTop() {
     if (!switchEl.hidden) {
         clear(switchEl);
         for (const s of others)
-            switchEl.append(h('option', { value: s.id, selected: s.id === v.session }, `${s.label}${s.buddy === 'asking' ? ' ?' : ''}`));
+            switchEl.append(h('option', { value: s.id, selected: s.id === v.session }, sessionLabel(s)));
     }
     $('#pause-btn').textContent = v.mode === 'on' ? 'pause quiz' : 'resume quiz';
 }
@@ -132,6 +152,16 @@ function stateScreen(title, text, ...actions) {
 function meta(item) {
     const q = item.q;
     return h('div', { class: 'meta' }, h('span', {}, `${topicLabel(q.topic)} · T${q.tier}`), q.source !== 'bank' ? h('span', { class: `tag ${q.source}` }, q.source) : null, q.kind === 'free' ? h('span', { class: 'tag' }, 'free text') : null);
+}
+function skipBtn(qid) {
+    return h('button', { type: 'button', class: 'link skip', disabled: ui.busy, onclick: () => void skipQuestion(qid) }, 'Skip');
+}
+async function skipQuestion(qid) {
+    if (await call('POST', '/api/skip-question', { qid })) {
+        ui.selected = null;
+        ui.feedbackFor = null;
+        toast('Skipped. No XP, and it will not come back as a review.');
+    }
 }
 function questionView(item) {
     const q = item.q;
@@ -160,7 +190,7 @@ function questionView(item) {
             }, h('span', { class: 'key' }, String(i + 1)), h('span', {}, inlineText(opt)));
             list.append(h('li', {}, btn));
         });
-        wrap.append(list, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', disabled: ui.selected === null || ui.busy, onclick: () => void submit() }, 'Submit'), idk, h('span', { class: 'hint' }, '1–4 · Enter')));
+        wrap.append(list, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', disabled: ui.selected === null || ui.busy, onclick: () => void submit() }, 'Submit'), idk, skipBtn(q.id), h('span', { class: 'hint' }, '1–4 · Enter')));
     }
     else {
         const ta = h('textarea', {
@@ -175,7 +205,7 @@ function questionView(item) {
             },
         });
         ta.value = ui.drafts.get(q.id) ?? '';
-        wrap.append(ta, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', disabled: ui.busy, onclick: () => void submit() }, 'Submit'), idk, h('span', { class: 'hint' }, 'Ctrl/⌘ + Enter')));
+        wrap.append(ta, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', disabled: ui.busy, onclick: () => void submit() }, 'Submit'), idk, skipBtn(q.id), h('span', { class: 'hint' }, 'Ctrl/⌘ + Enter')));
         requestAnimationFrame(() => {
             grow(ta);
             ta.focus();
@@ -480,6 +510,104 @@ async function flag(qid) {
         next();
     }
 }
+// ---------- side panel: this session's question settings ----------
+let saveTimer = 0;
+async function loadSideConfig() {
+    try {
+        ui.cfg = await api('GET', '/api/config');
+    }
+    catch {
+        return; // keep whatever is shown
+    }
+    renderSide();
+}
+/** Save the panel's settings (debounced), then light up Refresh. */
+function changeConfig(mutate) {
+    if (!ui.cfg)
+        return;
+    mutate(ui.cfg);
+    ui.cfgDirty = true;
+    ui.cfgNote = 'Saving…';
+    renderSide();
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => {
+        const c = ui.cfg;
+        if (!c)
+            return;
+        api('PUT', '/api/config', { topics: c.topics, batchSize: c.batchSize })
+            .then((saved) => {
+            ui.cfg = saved;
+            ui.cfgNote = 'Saved. Refresh to apply it to unanswered questions.';
+        })
+            .catch((e) => (ui.cfgNote = `Not saved: ${e.message}`))
+            .finally(renderSide);
+    }, 400);
+}
+async function refreshQuestions() {
+    const res = await call('POST', '/api/refresh', {});
+    if (!res)
+        return;
+    ui.cfgDirty = false;
+    ui.cfgNote = '';
+    ui.selected = null;
+    ui.feedbackFor = null;
+    ui.learn = null;
+    renderSide();
+    toast(res.added
+        ? `${res.added} new question${res.added > 1 ? 's' : ''} with your settings.`
+        : 'No questions match these settings yet.');
+}
+function renderSide() {
+    const c = ui.cfg;
+    const focusedId = document.activeElement?.id;
+    clear(sideEl);
+    if (!c)
+        return;
+    const on = ui.view?.mode === 'on';
+    const batch = h('input', {
+        type: 'number',
+        id: 'side-batch',
+        min: 1,
+        max: 20,
+        value: c.batchSize,
+        onchange: (e) => {
+            const n = Math.round(Number(e.target.value));
+            if (n >= 1 && n <= 20)
+                changeConfig((cfg) => (cfg.batchSize = n));
+        },
+    });
+    const topics = h('ul', { class: 'side-topics' });
+    for (const [name, t] of Object.entries(c.topics)) {
+        const id = `side-t-${name}`;
+        const pct = Math.round(t.freeTextRatio * 100);
+        topics.append(h('li', {}, h('label', { class: 'side-topic', for: id }, h('input', {
+            type: 'checkbox',
+            id,
+            checked: t.enabled,
+            onchange: (e) => changeConfig((cfg) => (cfg.topics[name] = { ...t, enabled: e.target.checked })),
+        }), h('span', {}, topicLabel(name))), h('label', { class: 'side-ratio', for: `${id}-ratio` }, h('input', {
+            type: 'range',
+            id: `${id}-ratio`,
+            min: 0,
+            max: 100,
+            step: 10,
+            value: pct,
+            disabled: !t.enabled,
+            'aria-label': `${topicLabel(name)}: share of free-text questions`,
+            onchange: (e) => changeConfig((cfg) => (cfg.topics[name] = { ...t, freeTextRatio: Number(e.target.value) / 100 })),
+        }), h('span', { class: 'side-pct' }, pct ? `${pct}% free text` : 'multiple choice'))));
+    }
+    sideEl.append(h('h2', {}, 'Questions'), h('label', { class: 'side-field', for: 'side-batch' }, h('span', {}, 'Per turn'), batch), h('h3', {}, 'Topics'), topics, h('div', { class: 'side-actions' }, h('button', {
+        type: 'button',
+        class: 'btn',
+        id: 'side-refresh',
+        disabled: !ui.cfgDirty || !on,
+        title: on ? 'Swap unanswered questions for ones that match your settings' : 'Resume the quiz to refresh',
+        onclick: () => void refreshQuestions(),
+    }, 'Refresh questions'), ui.cfgNote ? h('p', { class: 'side-note', role: 'status' }, ui.cfgNote) : null), h('p', { class: 'side-note' }, 'Same settings as the ', h('a', { href: '/settings' }, 'settings page'), '.'));
+    if (focusedId)
+        document.getElementById(focusedId)?.focus();
+}
 // ---------- state stream ----------
 function applyView(v) {
     // Free-text scores that just landed: toast.
@@ -503,8 +631,11 @@ function applyView(v) {
     }
     if (ui.view && ui.view.turn.n !== v.turn.n)
         ui.dismissedEnd = false;
+    const modeChanged = ui.view?.mode !== v.mode;
     ui.view = v;
     render();
+    if (modeChanged)
+        renderSide();
 }
 let es = null;
 function connect() {
@@ -591,3 +722,9 @@ document.addEventListener('keydown', (e) => {
     }
 });
 connect();
+void loadSideConfig();
+// Pick up edits made on the settings page in another tab.
+window.addEventListener('focus', () => {
+    if (!ui.cfgDirty)
+        void loadSideConfig();
+});

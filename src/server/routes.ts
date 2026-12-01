@@ -102,6 +102,8 @@ export function createRouter({ daemon, hub, port, shutdown, broadcastAll }: Rout
       daemon.learn(sessionOf(body), str(body.qid), body.kind === 'deep' ? 'deep' : 'card', Number(body.depth) || 0),
     'POST /api/learn/chat': ({ body }) => daemon.learnChat(sessionOf(body), str(body.qid), body.messages),
     'POST /api/flag': ({ body }) => (daemon.flag(sessionOf(body), str(body.qid)), { ok: true }),
+    'POST /api/skip-question': ({ body }) => (daemon.skipQuestion(sessionOf(body), str(body.qid)), { ok: true }),
+    'POST /api/refresh': ({ body }) => ({ added: daemon.refresh(sessionOf(body)) }),
     'POST /api/skip': ({ body }) => (daemon.skip(sessionOf(body)), { ok: true }),
     'POST /api/bonus': ({ body }) => ({ added: daemon.bonus(sessionOf(body)) }),
     'POST /api/off': ({ body }) => (daemon.setMode(sessionOf(body), 'off'), { ok: true }),

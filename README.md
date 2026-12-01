@@ -54,6 +54,8 @@ One turn, start to finish:
 
 **Stuck?** "I don't know" opens a learn card with an **Ask Claude** chat under it. Ask follow-up questions until the concept clicks. Before you answer, Claude explains but never gives away the answer, and answering after the card or a chat earns half XP. After you answer, "Learn more" opens the same chat with the answer on the table.
 
+**Tune the mix as you go.** The column to the right of the question sets questions per turn, which topics are on and each topic's share of free-text questions. These are the same settings as the `/settings` page. After a change, **Refresh questions** swaps the unanswered questions you haven't opened for ones that match. **Skip** drops a single question with no XP.
+
 **Keyboard:** `1`–`4` select, `Enter` submit / next, `Ctrl/⌘+Enter` submit free text, `i` I don't know, `l` learn more, `s s` skip batch, `?` help.
 
 ## How it works

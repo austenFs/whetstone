@@ -137,11 +137,40 @@ describe('quiz flow', () => {
     expect(cfg.openBrowser).toBe('never'); // unrelated keys are kept
   });
 
-  test('off stops new batches', async () => {
+  test('skip one question, then refresh the batch with new topic settings', async () => {
+    await request(d, 'POST', '/turn/start', { session: S, cwd, prompt: 'more' });
+    let v = await state();
+    const before = pending(v);
+    expect(before.length).toBeGreaterThan(1);
+
+    const first = before[0]!.q.id;
+    expect((await request(d, 'POST', '/api/skip-question', { session: S, qid: first })).status).toBe(200);
+    v = await state();
+    expect(pending(v).map((i) => i.q.id)).not.toContain(first);
+    expect(pending(v)).toHaveLength(before.length - 1);
+    expect((await request(d, 'POST', '/api/skip-question', { session: S, qid: first })).status).toBe(404);
+
+    // Only databases on, then refresh: every untouched question is replaced with a databases one.
+    const cfg = (await request(d, 'GET', '/api/config')).json() as {
+      topics: Record<string, { freeTextRatio: number }>;
+    };
+    const topics = Object.fromEntries(
+      Object.entries(cfg.topics).map(([name, t]) => [name, { ...t, enabled: name === 'databases' }]),
+    );
+    expect((await request(d, 'PUT', '/api/config', { topics })).status).toBe(200);
+    const refreshed = (await request(d, 'POST', '/api/refresh', { session: S })).json() as { added: number };
+    expect(refreshed.added).toBeGreaterThan(0);
+    v = await state();
+    expect(new Set(pending(v).map((i) => i.q.topic))).toEqual(new Set(['databases']));
+  });
+
+  test('off stops new batches but keeps unanswered questions', async () => {
+    const queued = pending(await state()).map((i) => i.q.id);
     await request(d, 'POST', '/off', { session: S });
     await request(d, 'POST', '/turn/start', { session: S, cwd, prompt: 'x' });
     const v = await state();
     expect(v.mode).toBe('off');
-    expect(pending(v)).toHaveLength(0);
+    expect(pending(v).map((i) => i.q.id)).toEqual(queued); // no new batch was added
+    expect((await request(d, 'POST', '/api/refresh', { session: S })).status).toBe(409); // nothing to refresh while off
   });
 });

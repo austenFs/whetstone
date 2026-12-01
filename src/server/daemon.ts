@@ -291,6 +291,39 @@ export class Daemon {
     this.broadcast(s.id);
   }
 
+  /** Skip one unanswered question: it leaves the batch with no XP and no review entry. */
+  skipQuestion(id: string, qid: string): void {
+    const { s, item } = this.findItem(id, qid);
+    if (item.status !== 'pending') throw new HttpError(409, 'already answered');
+    s.items = s.items.filter((i) => i !== item);
+    this.scheduleSave();
+    this.broadcast(s.id);
+  }
+
+  /**
+   * Re-pick the untouched unanswered questions with the current config (after a
+   * topic or format change). Questions you opened a learn card or chat for stay.
+   */
+  refresh(id: string): number {
+    const s = this.sessions.get(id);
+    if (!s || s.mode !== 'on') throw new HttpError(409, 'the quiz is off for this session');
+    const untouched = (i: BatchItem) => i.status === 'pending' && !i.learnedFirst;
+    const keep = s.items.filter((i) => !untouched(i));
+    const picks = selectQuestions({
+      progress: this.progress,
+      config: this.configFor(s),
+      pool: this.poolFor(s),
+      repoQuestions: this.repoQuestionsFor(s),
+      carried: keep.filter((i) => i.status === 'pending').length,
+      // Avoid handing back the questions being replaced, as long as there are others.
+      exclude: new Set(s.items.map((i) => i.q.id)),
+    });
+    s.items = [...keep, ...picks.map((q) => this.toItem(q, s.turn.n))];
+    this.scheduleSave();
+    this.broadcast(s.id);
+    return picks.length;
+  }
+
   /** Optional bonus round: everything answered while Claude still works. Never gates anything. */
   bonus(id: string): number {
     const s = this.sessions.get(id);
@@ -730,7 +763,7 @@ export class Daemon {
     return {
       session: s?.id ?? null,
       sessions: [...this.sessions.values()]
-        .filter((x) => !x.closed && (x.mode === 'on' || x.id === s?.id))
+        .filter((x) => x.id === s?.id || (!x.closed && x.mode === 'on' && Date.now() - x.lastSeen < SWITCHER_STALE_MS))
         .sort((a, b) => b.lastSeen - a.lastSeen)
         .map((x) => ({
           id: x.id,
@@ -809,6 +842,9 @@ export class Daemon {
     return s?.items.filter((i) => i.status === 'pending').length ?? 0;
   }
 }
+
+/** Sessions with no activity for this long drop out of the tab's session switcher. */
+const SWITCHER_STALE_MS = 6 * 3600 * 1000;
 
 export class HttpError extends Error {
   constructor(
