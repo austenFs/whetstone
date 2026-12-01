@@ -11,4 +11,4 @@ All notable changes to this project are documented here. The format follows [Kee
 - Question engine: bundled bank (6 topics × 8 questions with learn cards and deep dives), repo-map questions cached per HEAD sha, diff questions at `Stop`, custom docs/URLs and learn topics, all following `skills/question-gen/SKILL.md`.
 - Free-text grading via `claude -p` with non-blocking scores and self-grade fallback.
 - Leveling: per-topic and overall XP, 20-rank blade ladder, adaptive tiers, Leitner review, streaks.
-- Minimal focus-mode UI: red panda status buddy, blade-on-stone animation, edge bar, learn cards, deep dives, stats and settings pages, keyboard-first, light/dark, reduced motion.
+- Minimal focus-mode UI: status indicator, segmented XP ticks, rank badge, learn cards, deep dives, stats and settings pages, keyboard-first, light/dark, reduced motion.

@@ -1,4 +1,4 @@
-// /settings: topic toggles, format mix, batch size, motion and sound, models, custom docs.
+// /settings: topic toggles, format mix, batch size, status animation, models, custom docs.
 import { api } from './api.js';
 import { $, clear, h } from './dom.js';
 const num = (id) => Number($(`#${id}`).value);
@@ -46,7 +46,6 @@ async function load() {
     setVal('diffQuestions', cfg.diffQuestions);
     setVal('openBrowser', cfg.openBrowser);
     setVal('animation', cfg.animation);
-    $('#sound').checked = cfg.sound;
     setVal('model-generate', cfg.models.generate);
     setVal('model-grade', cfg.models.grade);
     setVal('dailyGenerationCap', cfg.dailyGenerationCap);
@@ -68,7 +67,6 @@ $('#form').addEventListener('submit', (e) => {
         diffQuestions: num('diffQuestions'),
         openBrowser: val('openBrowser'),
         animation: val('animation'),
-        sound: $('#sound').checked,
         models: { generate: val('model-generate').trim(), grade: val('model-grade').trim() },
         dailyGenerationCap: num('dailyGenerationCap'),
         learn: val('learn')

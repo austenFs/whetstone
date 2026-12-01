@@ -50,7 +50,6 @@ export const DEFAULT_CONFIG: Config = {
   sources: [{ path: '~/.claude/whetstone/docs/', topic: 'custom' }],
   openBrowser: 'first-turn',
   animation: 'full',
-  sound: false,
   dailyGenerationCap: 60,
   diffTokenBudget: 12000,
   exclude: ['.env*', '*.pem', '*.key', 'secrets/', 'id_rsa*', '*.p12', '*.pfx'],

@@ -673,7 +673,6 @@ export class Daemon {
             overall: overallProgress(this.progress),
             streak: currentStreak(this.progress),
             animation: cfg.animation,
-            sound: cfg.sound,
             claudeAvailable: this.claudeOk,
         };
     }

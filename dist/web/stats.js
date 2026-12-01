@@ -1,7 +1,7 @@
-// /stats: overall level, per-topic edge bars, streak, weakest topics, 30-day activity, the ladder.
+// /stats: overall level, per-topic progress ticks, streak, weakest topics, 30-day activity, the ladder.
 import { api } from './api.js';
-import { $, h, svg } from './dom.js';
-import { edgeBarSvg, setEdgeBar } from './art.js';
+import { $, h } from './dom.js';
+import { ticks } from './art.js';
 async function load() {
     let s;
     try {
@@ -16,10 +16,8 @@ async function load() {
     const last30 = s.last30.reduce((a, d) => a + d.count, 0);
     grid.append(h('div', { class: 'stat' }, h('b', {}, `${s.streak}`), h('span', {}, 'day streak')), h('div', { class: 'stat' }, h('b', {}, `${last30}`), h('span', {}, 'answered, last 30 days')), h('div', { class: 'stat' }, h('b', {}, s.weakest.join(', ') || '—'), h('span', {}, 'weakest topics')));
     const topics = $('#topics');
-    s.topics.forEach((t, i) => {
-        const bar = h('div', { class: 'edgebar' });
-        bar.append(svg(edgeBarSvg(t.pct, `t${i}`)));
-        setEdgeBar(bar, t.pct);
+    s.topics.forEach((t) => {
+        const bar = ticks(t.pct, 20, `${t.topic} progress to next rank`);
         const acc = t.accuracy === null ? '' : ` · ${Math.round(t.accuracy * 100)}%`;
         topics.append(h('div', { class: 'topic-row' }, h('span', {}, t.enabled ? t.topic : `${t.topic} (off)`), bar, h('span', { class: 'lv' }, `Lv ${t.level} · ${t.rank}${acc}`)));
     });

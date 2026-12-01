@@ -116,7 +116,6 @@ export interface ViewState {
   overall: LevelProgress;
   streak: number;
   animation: 'full' | 'reduced' | 'off';
-  sound: boolean;
   claudeAvailable: boolean;
 }
 
@@ -171,7 +170,6 @@ export interface Config {
   sources: SourceConfig[];
   openBrowser: 'first-turn' | 'every-turn' | 'never';
   animation: 'full' | 'reduced' | 'off';
-  sound: boolean;
   dailyGenerationCap: number;
   diffTokenBudget: number;
   exclude: string[];

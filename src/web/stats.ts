@@ -1,8 +1,8 @@
-// /stats: overall level, per-topic edge bars, streak, weakest topics, 30-day activity, the ladder.
+// /stats: overall level, per-topic progress ticks, streak, weakest topics, 30-day activity, the ladder.
 
 import { api } from './api.js';
-import { $, h, svg } from './dom.js';
-import { edgeBarSvg, setEdgeBar } from './art.js';
+import { $, h } from './dom.js';
+import { ticks } from './art.js';
 import type { StatsResponse } from '../shared/types.js';
 
 async function load(): Promise<void> {
@@ -24,10 +24,8 @@ async function load(): Promise<void> {
   );
 
   const topics = $('#topics');
-  s.topics.forEach((t, i) => {
-    const bar = h('div', { class: 'edgebar' });
-    bar.append(svg(edgeBarSvg(t.pct, `t${i}`)));
-    setEdgeBar(bar, t.pct);
+  s.topics.forEach((t) => {
+    const bar = ticks(t.pct, 20, `${t.topic} progress to next rank`);
     const acc = t.accuracy === null ? '' : ` · ${Math.round(t.accuracy * 100)}%`;
     topics.append(
       h(

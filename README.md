@@ -4,7 +4,7 @@
 
 `whetstone` is a [Claude Code](https://claude.com/claude-code) plugin that turns agent wait time into software engineering practice. After `/whetstone on`, each prompt you send opens a short quiz batch in your browser, and you answer while Claude works. **Nothing ever blocks your next prompt.**
 
-Correct answers hone your blade from **Dull Knife** to **Keen Katana**. A low-poly red panda in the corner shows what Claude Code is doing: writing while it works, looking up with a `?` when it needs you, and curled up when it's idle.
+Correct answers hone your rank from **Dull Knife** to **Keen Katana**. A status indicator in the top bar shows what Claude Code is doing (working, needs you, or idle), so you know when to go back to the terminal.
 
 - **Topics:** databases, microservice architecture, algorithms, networking, system design and security, plus questions on **this repo's architecture** and on **the diff Claude just produced**.
 - **Formats:** multiple choice (instant feedback) and free text (graded against a rubric by `claude -p` in the background).
@@ -59,9 +59,9 @@ One turn, start to finish:
 ```
 ┌──────────── Claude Code ────────────┐       ┌──────── daemon (Node, 127.0.0.1) ────────┐       ┌── browser tab ──┐
 │ SessionStart  UserPromptSubmit      │ POST  │ sessions · turns · batches · XP/levels   │  SSE  │ one question    │
-│ PreToolUse(AskUserQuestion)         │──────▶│ question pool (bank + repo + diff +      │──────▶│ red panda buddy │
-│ Notification  PostToolUse  Stop     │ <500ms│ custom) · grader · generators            │◀──────│ blade + stone   │
-│ SessionEnd   (thin hooks, exit 0)   │       │ spawns `claude -p` (WHETSTONE_INTERNAL=1) │ /api  │ edge bar        │
+│ PreToolUse(AskUserQuestion)         │──────▶│ question pool (bank + repo + diff +      │──────▶│ status · ticks  │
+│ Notification  PostToolUse  Stop     │ <500ms│ custom) · grader · generators            │◀──────│ rank badge      │
+│ SessionEnd   (thin hooks, exit 0)   │       │ spawns `claude -p` (WHETSTONE_INTERNAL=1) │ /api  │                 │
 └─────────────────────────────────────┘       └──────────────────────────────────────────┘       └─────────────────┘
 ```
 
@@ -111,7 +111,6 @@ Generation instructions live in [`skills/question-gen/SKILL.md`](skills/question
   ],
   "openBrowser": "first-turn",
   "animation": "full",
-  "sound": false,
   "dailyGenerationCap": 60,
   "exclude": [".env*", "*.pem", "*.key", "secrets/"]
 }
@@ -119,7 +118,7 @@ Generation instructions live in [`skills/question-gen/SKILL.md`](skills/question
 
 - `models`: `small`, `medium` and `large` map to haiku, sonnet and opus. Any id that `claude --model` accepts also works.
 - `openBrowser`: `first-turn` (default), `every-turn` (only if no tab is connected) or `never` (use `/whetstone open`).
-- `askingFallbackSec`: if set, mid-turn silence of this many seconds shows the buddy's `?`. Off by default, since the hooks report it directly.
+- `askingFallbackSec`: if set, mid-turn silence of this many seconds shows "Claude needs you". Off by default, since the hooks report it directly.
 - PDF sources need `pdftotext` (poppler) on `PATH`. Markdown, text files and URLs need nothing extra.
 
 ## Privacy
@@ -146,16 +145,15 @@ npm run check        # typecheck, lint, format, test, bank validation
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for adding bank questions and topics.
 
-## Art
+## UI
 
-The buddy, blades, whetstone and edge bar are hand-built low-poly SVG in an N64 flat-shaded style, animated with CSS `steps()` timing. They are vector stand-ins for the planned pre-rendered sprite sheets (the red panda model and rig from Panda Shorts, rendered in Blender). The swap point is `src/web/art.ts`.
+Minimal focus mode: one question per screen, no answer animations. The top bar has a status indicator (what Claude is doing), segmented XP ticks toward the next rank, and a static rank badge (a flat blade silhouette per blade type). `animation` in config only controls the status indicator. Graphics live in `src/web/art.ts`.
 
 ## Status
 
 v0.1. Every milestone in the [design doc](docs/design.md) has a first implementation. Still open:
 
 - The bank has 8 questions per topic; the target is 40.
-- Pre-rendered sprite sheets to replace the vector art.
 - Windows support is tested but best-effort.
 
 ## License

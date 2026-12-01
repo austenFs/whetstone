@@ -50,10 +50,6 @@ export function sanitizeConfigPatch(body: unknown): Partial<Config> {
       case 'animation':
         out.animation = oneOf(v, k, ['full', 'reduced', 'off'] as const);
         break;
-      case 'sound':
-        if (typeof v !== 'boolean') throw new ConfigError('sound must be boolean');
-        out.sound = v;
-        break;
       case 'models': {
         const m = v as Record<string, unknown>;
         const name = /^[\w.:-]{1,80}$/;

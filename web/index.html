@@ -11,14 +11,18 @@
   </head>
   <body>
     <header class="topbar">
-      <div class="buddy buddy--idle" id="buddy" role="img" aria-label="Claude is idle"></div>
-      <div class="rank">
-        <div class="rank-label"><strong id="rank-label">Lv 0 · Dull Knife</strong><span id="rank-xp"></span></div>
-        <div class="edgebar" id="edgebar" aria-hidden="true"></div>
-        <div class="edgebar-ends"><span id="rank-heel"></span><span id="rank-tip"></span></div>
+      <div class="status status--idle" id="status" role="status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span class="status-text" id="status-text">Idle</span>
       </div>
-      <div class="scene" id="scene" aria-hidden="true">
-        <span class="xp-float" id="xp-float"></span>
+      <div class="rank">
+        <div class="rank-label"><strong id="rank-level">Lv 0</strong><span id="rank-xp"></span></div>
+        <div id="rank-ticks"></div>
+        <div class="rank-next" id="rank-next"></div>
+      </div>
+      <div class="badge" id="badge" title="Current rank">
+        <span class="badge-icon" id="badge-icon" aria-hidden="true"></span>
+        <span class="badge-name" id="badge-name">Dull Knife</span>
       </div>
     </header>
 

@@ -1,9 +1,12 @@
 // Quiz page: minimal focus mode. One question on screen; state streams over SSE.
 import { api, eventsUrl, pinnedSession } from './api.js';
 import { $, clear, h, richText, svg } from './dom.js';
-import { edgeBarSvg, faviconSvg, pandaSvg, sceneSvg, setEdgeBar } from './art.js';
-import { playCrack, playWhet } from './sound.js';
-const DOZE_AFTER_MS = 10 * 60 * 1000;
+import { bladeIconSvg, faviconSvg, ticks } from './art.js';
+const STATUS_TEXT = {
+    writing: 'Claude is working',
+    asking: 'Claude needs you',
+    idle: 'Idle',
+};
 const TOPIC_LABEL = {
     databases: 'Databases',
     microservices: 'Microservices',
@@ -28,19 +31,13 @@ const ui = {
     busy: false,
     error: '',
     mainSig: '',
-    sceneSig: '',
-    bladeIndex: -1,
-    cracked: false,
+    topSig: '',
 };
 const main = $('#main');
-const buddyEl = $('#buddy');
-const sceneEl = $('#scene');
-const edgebarEl = $('#edgebar');
+const statusEl = $('#status');
 const toastEl = $('#toast');
 const sheetEl = $('#sheet');
 const switchEl = $('#session-switch');
-buddyEl.append(svg(pandaSvg()));
-edgebarEl.append(svg(edgeBarSvg(0, 'bar')));
 // ---------- helpers ----------
 const topicLabel = (t) => TOPIC_LABEL[t] ?? t.replace(/(^|[-_ ])(\w)/g, (_m, s, c) => `${s ? ' ' : ''}${c.toUpperCase()}`);
 const pending = (v) => v.items.filter((i) => i.status === 'pending');
@@ -66,12 +63,6 @@ function toast(text, action, ms = 4000) {
 function hideToast() {
     toastEl.hidden = true;
 }
-function restartClass(el, cls, ms) {
-    el.classList.remove(cls);
-    void el.offsetWidth; // restart the CSS animation
-    el.classList.add(cls);
-    window.setTimeout(() => el.classList.remove(cls), ms);
-}
 async function call(method, path, body) {
     try {
         ui.error = '';
@@ -83,89 +74,43 @@ async function call(method, path, body) {
         return null;
     }
 }
-// ---------- animation ----------
-function animate(result) {
-    const v = ui.view;
-    const svgEl = sceneEl.querySelector('svg');
-    if (!svgEl || !v || v.animation === 'off')
-        return;
-    const xpEl = $('#xp-float');
-    if (result.revealed)
-        return;
-    if (result.score >= 0.75) {
-        restartClass(svgEl, 'anim-correct', 1000);
-        if (v.sound)
-            playWhet(3);
-        restartClass(edgebarEl, 'flash', 700);
-        edgebarEl.classList.remove('nicked');
-    }
-    else if (result.score >= 0.5) {
-        restartClass(svgEl, 'anim-partial', 700);
-        if (v.sound)
-            playWhet(1);
-        edgebarEl.classList.remove('nicked');
-    }
-    else {
-        restartClass(svgEl, 'anim-wrong', 1300);
-        if (v.sound)
-            playCrack();
-        edgebarEl.classList.add('nicked');
-        ui.cracked = true;
-        window.setTimeout(() => sceneEl.querySelector('svg')?.classList.toggle('cracked', ui.cracked), 1250);
-    }
-    // The "+XP" label floats via a sibling selector on the scene's animation class.
-    xpEl.textContent = result.xp > 0 ? `+${result.xp} XP` : '';
-    if (result.rankUp) {
-        window.setTimeout(() => {
-            ui.sceneSig = ''; // force the blade swap
-            renderTop();
-            const s = sceneEl.querySelector('svg');
-            if (s)
-                restartClass(s, 'anim-rankup', 1300);
-            restartClass(edgebarEl, 'rankup', 1300);
-            toast(`Rank up: ${result.rankUp?.name}`);
-        }, 950);
-    }
-    else if (result.topicLevelUp) {
+// ---------- results ----------
+/** No answer animations: results show in the feedback panel; level changes get a toast. */
+function announce(result) {
+    if (result.rankUp)
+        toast(`Rank up: ${result.rankUp.name}`);
+    else if (result.topicLevelUp)
         toast(`${topicLabel(result.topicLevelUp.topic)} is now Lv ${result.topicLevelUp.level} · ${result.topicLevelUp.rank}`);
-    }
 }
 // ---------- top bar ----------
 function renderTop() {
     const v = ui.view;
     if (!v)
         return;
-    const dozing = v.buddy === 'idle' && Date.now() - v.buddySince > DOZE_AFTER_MS;
-    buddyEl.className = `buddy buddy--${v.buddy}${dozing ? ' buddy--dozing' : ''}`;
-    buddyEl.setAttribute('aria-label', v.buddy === 'writing'
-        ? 'Claude is working'
-        : v.buddy === 'asking'
-            ? 'Claude needs you in the terminal'
-            : 'Claude is idle');
-    $('#rank-label').textContent = v.overall.label;
-    $('#rank-xp').textContent = `${v.overall.intoLevel} / ${v.overall.levelSpan} XP`;
-    $('#rank-heel').textContent = v.overall.rank.name;
-    $('#rank-tip').textContent = v.overall.next.name;
-    setEdgeBar(edgebarEl, v.overall.pct);
-    const answered = v.items.filter((i) => i.status !== 'pending').length;
-    const sig = `${v.overall.rank.bladeIndex}:${v.overall.rank.edgeIndex}:${answered}`;
-    if (sig !== ui.sceneSig) {
-        ui.sceneSig = sig;
-        const xp = $('#xp-float');
-        clear(sceneEl);
-        const s = svg(sceneSvg(v.overall.rank.bladeIndex, answered));
-        s.classList.add(`edge-${v.overall.rank.edgeIndex}`);
-        if (ui.cracked)
-            s.classList.add('cracked');
-        sceneEl.append(s, xp);
-    }
+    statusEl.className = `status status--${v.buddy}`;
+    $('#status-text').textContent = STATUS_TEXT[v.buddy];
     document.body.classList.toggle('anim-off', v.animation === 'off');
     document.body.classList.toggle('anim-reduced', v.animation === 'reduced');
+    const o = v.overall;
+    const sig = `${o.xp}:${o.level}`;
+    if (sig !== ui.topSig) {
+        ui.topSig = sig;
+        $('#rank-level').textContent = `Lv ${o.level}`;
+        $('#rank-xp').textContent = `${o.intoLevel} / ${o.levelSpan} XP`;
+        $('#rank-next').textContent = `Next: ${o.next.name}`;
+        const t = $('#rank-ticks');
+        clear(t);
+        t.append(ticks(o.pct, undefined, `${o.intoLevel} of ${o.levelSpan} XP to ${o.next.name}`));
+        const icon = $('#badge-icon');
+        clear(icon);
+        icon.append(svg(bladeIconSvg(o.rank.bladeIndex)));
+        $('#badge-name').textContent = o.rank.name;
+    }
     const left = pending(v).length;
     document.title = `${v.buddy === 'asking' ? '? ' : ''}${left ? `(${left}) ` : ''}whetstone`;
     const fav = document.getElementById('favicon');
     if (fav)
-        fav.href = `data:image/svg+xml,${encodeURIComponent(faviconSvg(dozing ? 'dozing' : v.buddy))}`;
+        fav.href = `data:image/svg+xml,${encodeURIComponent(faviconSvg(v.buddy))}`;
     // Session switcher: shown only when several sessions have the quiz on.
     const others = v.sessions;
     switchEl.hidden = others.length < 2;
@@ -318,7 +263,7 @@ function learnView(l, item) {
 }
 function selfGradeCard(item) {
     const r = item.result;
-    const grade = (score) => void call('POST', '/api/selfgrade', { qid: item.q.id, score }).then((res) => res && animate(res));
+    const grade = (score) => void call('POST', '/api/selfgrade', { qid: item.q.id, score }).then((res) => res && announce(res));
     return h('section', { class: 'selfgrade', 'aria-label': 'Self-grade' }, h('div', { class: 'meta' }, h('span', {}, 'Grader unavailable · grade yourself')), h('div', { class: 'ref' }, h('strong', {}, 'Q: '), item.q.prompt), h('div', { class: 'yours' }, item.userAnswer || '(no answer)'), h('div', { class: 'ref' }, h('strong', {}, 'Reference: '), r?.reference ?? r?.explanation ?? ''), r?.rubric?.length ? h('ul', { class: 'rubric' }, ...r.rubric.map((p) => h('li', {}, p))) : null, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn secondary', onclick: () => grade(0) }, 'Missed it · 0'), h('button', { type: 'button', class: 'btn secondary', onclick: () => grade(0.5) }, 'Partly · 0.5'), h('button', { type: 'button', class: 'btn secondary', onclick: () => grade(1) }, 'Got it · 1')));
 }
 function mainSignature(v) {
@@ -421,7 +366,7 @@ async function submit() {
         ui.feedbackFor = item.q.id;
         item.status = 'done';
         item.result = res;
-        animate(res);
+        announce(res);
     }
     else if (res) {
         // Free text: move on immediately; the score lands later over SSE.
@@ -434,8 +379,6 @@ async function submit() {
 }
 function next() {
     ui.feedbackFor = null;
-    ui.cracked = false;
-    sceneEl.querySelector('svg')?.classList.remove('cracked');
     render(true);
     window.scrollTo({ top: 0 });
 }
@@ -476,12 +419,12 @@ async function flag(qid) {
 }
 // ---------- state stream ----------
 function applyView(v) {
-    // Free-text scores that just landed: toast and animate.
+    // Free-text scores that just landed: toast.
     for (const item of v.items) {
         const before = ui.prevStatus.get(item.q.id);
         if (before === 'grading' && item.status === 'done' && item.result) {
             const r = item.result;
-            animate(r);
+            announce(r);
             toast(`Previous answer: ${r.score} · +${r.xp} XP${r.feedback ? ` · ${r.feedback}` : ''}`, {
                 label: 'View',
                 run: () => {
@@ -577,6 +520,4 @@ document.addEventListener('keydown', (e) => {
         }
     }
 });
-// Re-check the dozing state now and then even without server events.
-window.setInterval(renderTop, 30_000);
 connect();

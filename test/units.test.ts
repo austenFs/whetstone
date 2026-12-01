@@ -93,7 +93,7 @@ test('config patches reject unknown keys and bad values', () => {
   assert.throws(() => sanitizeConfigPatch({ animation: 'wild' }), ConfigError);
   assert.throws(() => sanitizeConfigPatch({ sources: [{ topic: 'x', url: 'file:///etc/passwd' }] }), ConfigError);
   assert.throws(() => sanitizeConfigPatch({ models: { generate: 'haiku; rm -rf /', grade: 'x' } }), ConfigError);
-  assert.deepEqual(sanitizeConfigPatch({ batchSize: 99, sound: true }), { batchSize: 20, sound: true });
+  assert.deepEqual(sanitizeConfigPatch({ batchSize: 99, animation: 'off' }), { batchSize: 20, animation: 'off' });
 });
 
 test('question schema: bans "all of the above", checks answer range and rubric size', () => {
