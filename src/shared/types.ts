@@ -119,6 +119,16 @@ export interface ViewState {
   claudeAvailable: boolean;
 }
 
+/** One message in a learn chat. The browser keeps the history and sends it with each question. */
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export interface ChatResponse {
+  reply: string;
+}
+
 export interface LearnResponse {
   kind: 'card' | 'deep';
   depth: number;
