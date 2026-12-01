@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- Question settings column on the quiz page (questions per turn, topics, free-text share), saved to the same config as `/settings`. A **Refresh questions** button (`POST /api/refresh`) re-picks untouched unanswered questions after a change.
+- Question settings drawer on the quiz page, behind a ☰ button at the top left (questions per turn, topics, free-text share), saved to the same config as `/settings`. A **Refresh questions** button (`POST /api/refresh`) re-picks untouched unanswered questions after a change.
 - **Skip** button for a single question (`POST /api/skip-question`): no XP, no review entry.
 - Session switcher labels show status and last activity; sessions idle for 6 hours drop out of it.
 - **Ask Claude** chat on learn cards and deep dives (`POST /api/learn/chat`). The browser keeps the history; the daemon sends the last 12 messages to `claude -p` as quoted data. Until the question is answered, the correct option and explanation are kept out of the prompt entirely, and chatting counts as using the learn card (half XP).

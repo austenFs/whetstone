@@ -11,9 +11,22 @@
   </head>
   <body>
     <header class="topbar">
-      <div class="status status--idle" id="status" role="status">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span class="status-text" id="status-text">Claude is ready</span>
+      <div class="topbar-left">
+        <button
+          type="button"
+          class="menu-btn"
+          id="menu-btn"
+          aria-label="Question settings"
+          aria-controls="side"
+          aria-expanded="false"
+          title="Question settings"
+        >
+          <span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
+        <div class="status status--idle" id="status" role="status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-text" id="status-text">Claude is ready</span>
+        </div>
       </div>
       <div class="rank">
         <div class="rank-label"><strong id="rank-level">Lv 0</strong><span id="rank-xp"></span></div>
@@ -26,10 +39,10 @@
       </div>
     </header>
 
-    <div class="layout">
-      <main id="main" aria-live="polite"></main>
-      <aside class="side" id="side" aria-label="Question settings"></aside>
-    </div>
+    <main id="main" aria-live="polite"></main>
+
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+    <aside class="side drawer" id="side" aria-label="Question settings" hidden></aside>
 
     <footer class="footer">
       <label class="visually-hidden" for="session-switch">Session</label>

@@ -48,6 +48,8 @@ const toastEl = $('#toast');
 const sheetEl = $('#sheet');
 const switchEl = $('#session-switch');
 const sideEl = $('#side');
+const menuBtn = $('#menu-btn');
+const backdropEl = $('#drawer-backdrop');
 // ---------- helpers ----------
 const topicLabel = (t) => TOPIC_LABEL[t] ?? t.replace(/(^|[-_ ])(\w)/g, (_m, s, c) => `${s ? ' ' : ''}${c.toUpperCase()}`);
 const pending = (v) => v.items.filter((i) => i.status === 'pending');
@@ -512,6 +514,22 @@ async function flag(qid) {
 }
 // ---------- side panel: this session's question settings ----------
 let saveTimer = 0;
+function drawerOpen() {
+    return !sideEl.hidden;
+}
+function setDrawer(open) {
+    sideEl.hidden = !open;
+    backdropEl.hidden = !open;
+    menuBtn.setAttribute('aria-expanded', String(open));
+    if (open)
+        sideEl.querySelector('input, button')?.focus();
+    else
+        menuBtn.focus();
+}
+/** A dot on the hamburger when settings changed but the batch was not refreshed yet. */
+function updateMenuDot() {
+    menuBtn.classList.toggle('menu-btn--dot', ui.cfgDirty);
+}
 async function loadSideConfig() {
     try {
         ui.cfg = await api('GET', '/api/config');
@@ -597,7 +615,7 @@ function renderSide() {
             onchange: (e) => changeConfig((cfg) => (cfg.topics[name] = { ...t, freeTextRatio: Number(e.target.value) / 100 })),
         }), h('span', { class: 'side-pct' }, pct ? `${pct}% free text` : 'multiple choice'))));
     }
-    sideEl.append(h('h2', {}, 'Questions'), h('label', { class: 'side-field', for: 'side-batch' }, h('span', {}, 'Per turn'), batch), h('h3', {}, 'Topics'), topics, h('div', { class: 'side-actions' }, h('button', {
+    sideEl.append(h('div', { class: 'drawer-head' }, h('h2', {}, 'Questions'), h('button', { type: 'button', class: 'drawer-close', 'aria-label': 'Close settings', onclick: () => setDrawer(false) }, '×')), h('label', { class: 'side-field', for: 'side-batch' }, h('span', {}, 'Per turn'), batch), h('h3', {}, 'Topics'), topics, h('div', { class: 'side-actions' }, h('button', {
         type: 'button',
         class: 'btn',
         id: 'side-refresh',
@@ -605,6 +623,7 @@ function renderSide() {
         title: on ? 'Swap unanswered questions for ones that match your settings' : 'Resume the quiz to refresh',
         onclick: () => void refreshQuestions(),
     }, 'Refresh questions'), ui.cfgNote ? h('p', { class: 'side-note', role: 'status' }, ui.cfgNote) : null), h('p', { class: 'side-note' }, 'Same settings as the ', h('a', { href: '/settings' }, 'settings page'), '.'));
+    updateMenuDot();
     if (focusedId)
         document.getElementById(focusedId)?.focus();
 }
@@ -660,6 +679,10 @@ document.addEventListener('keydown', (e) => {
     const v = ui.view;
     const inText = e.target?.tagName === 'TEXTAREA' || e.target?.tagName === 'INPUT';
     if (e.key === 'Escape') {
+        if (drawerOpen()) {
+            setDrawer(false);
+            return;
+        }
         sheetEl.hidden = true;
         if (ui.learn)
             closeLearn();
@@ -680,6 +703,8 @@ document.addEventListener('keydown', (e) => {
         return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey || !v)
+        return;
+    if (drawerOpen() && sideEl.contains(e.target))
         return;
     const item = current(v);
     const showingFeedback = !!item && item.status === 'done';
@@ -721,6 +746,8 @@ document.addEventListener('keydown', (e) => {
         }
     }
 });
+menuBtn.addEventListener('click', () => setDrawer(!drawerOpen()));
+backdropEl.addEventListener('click', () => setDrawer(false));
 connect();
 void loadSideConfig();
 // Pick up edits made on the settings page in another tab.

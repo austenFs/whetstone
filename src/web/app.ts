@@ -66,6 +66,8 @@ const toastEl = $('#toast');
 const sheetEl = $('#sheet');
 const switchEl = $('#session-switch') as HTMLSelectElement;
 const sideEl = $('#side');
+const menuBtn = $('#menu-btn');
+const backdropEl = $('#drawer-backdrop');
 
 // ---------- helpers ----------
 
@@ -731,6 +733,23 @@ async function flag(qid: string): Promise<void> {
 
 let saveTimer = 0;
 
+function drawerOpen(): boolean {
+  return !sideEl.hidden;
+}
+
+function setDrawer(open: boolean): void {
+  sideEl.hidden = !open;
+  backdropEl.hidden = !open;
+  menuBtn.setAttribute('aria-expanded', String(open));
+  if (open) sideEl.querySelector<HTMLElement>('input, button')?.focus();
+  else menuBtn.focus();
+}
+
+/** A dot on the hamburger when settings changed but the batch was not refreshed yet. */
+function updateMenuDot(): void {
+  menuBtn.classList.toggle('menu-btn--dot', ui.cfgDirty);
+}
+
 async function loadSideConfig(): Promise<void> {
   try {
     ui.cfg = await api<Config>('GET', '/api/config');
@@ -841,7 +860,16 @@ function renderSide(): void {
   }
 
   sideEl.append(
-    h('h2', {}, 'Questions'),
+    h(
+      'div',
+      { class: 'drawer-head' },
+      h('h2', {}, 'Questions'),
+      h(
+        'button',
+        { type: 'button', class: 'drawer-close', 'aria-label': 'Close settings', onclick: () => setDrawer(false) },
+        '×',
+      ),
+    ),
     h('label', { class: 'side-field', for: 'side-batch' }, h('span', {}, 'Per turn'), batch),
     h('h3', {}, 'Topics'),
     topics,
@@ -864,6 +892,7 @@ function renderSide(): void {
     ),
     h('p', { class: 'side-note' }, 'Same settings as the ', h('a', { href: '/settings' }, 'settings page'), '.'),
   );
+  updateMenuDot();
   if (focusedId) document.getElementById(focusedId)?.focus();
 }
 
@@ -926,6 +955,10 @@ document.addEventListener('keydown', (e) => {
   const inText =
     (e.target as HTMLElement | null)?.tagName === 'TEXTAREA' || (e.target as HTMLElement | null)?.tagName === 'INPUT';
   if (e.key === 'Escape') {
+    if (drawerOpen()) {
+      setDrawer(false);
+      return;
+    }
     sheetEl.hidden = true;
     if (ui.learn) closeLearn();
     return;
@@ -945,6 +978,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey || !v) return;
+  if (drawerOpen() && sideEl.contains(e.target as Node)) return;
   const item = current(v);
   const showingFeedback = !!item && item.status === 'done';
 
@@ -976,6 +1010,9 @@ document.addEventListener('keydown', (e) => {
     }
   }
 });
+
+menuBtn.addEventListener('click', () => setDrawer(!drawerOpen()));
+backdropEl.addEventListener('click', () => setDrawer(false));
 
 connect();
 void loadSideConfig();

@@ -879,23 +879,116 @@ textarea.chat-input:focus {
   font-weight: 650;
 }
 
-/* ---------- question page layout: question + settings column ---------- */
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 640px) 240px;
-  justify-content: center;
-  gap: 48px;
-  padding: 0 16px;
-}
-.layout > main {
-  max-width: none;
-  margin: 0;
-  padding: 28px 0 64px;
+/* ---------- question settings drawer (hamburger, left) ---------- */
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
-.side {
-  padding-top: 28px;
+.menu-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.menu-btn:hover,
+.menu-btn[aria-expanded='true'] {
+  border-color: var(--line);
+  background: var(--card);
+}
+.menu-btn:focus-visible,
+.drawer-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.menu-icon {
+  display: grid;
+  gap: 4px;
+  width: 16px;
+}
+.menu-icon span {
+  display: block;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--fg);
+}
+/* Settings changed but questions not refreshed yet. */
+.menu-btn--dot::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  background: color-mix(in srgb, var(--fg) 18%, transparent);
+}
+.drawer-backdrop[hidden],
+.drawer[hidden] {
+  display: none;
+}
+.drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  width: min(300px, calc(100vw - 48px));
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+  box-shadow: 4px 0 24px color-mix(in srgb, var(--fg) 12%, transparent);
   font-size: 14px;
+  animation: drawer-in 160ms ease-out;
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    animation: none;
+  }
+}
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.drawer .drawer-head h2 {
+  margin: 0;
+}
+.drawer-close {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+}
+.drawer-close:hover {
+  background: var(--card);
+  color: var(--fg);
 }
 .side h2 {
   font-size: 13px;
@@ -972,16 +1065,6 @@ textarea.chat-input:focus {
 .side input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-@media (max-width: 960px) {
-  .layout {
-    grid-template-columns: minmax(0, 640px);
-    gap: 0;
-  }
-  .side {
-    border-top: 1px solid var(--line);
-    padding: 20px 0 8px;
-  }
 }
 
 /* Skip sits right-aligned, just left of the keyboard hint. */
