@@ -2,7 +2,7 @@
 
 > Sharpen while Claude works.
 
-`whetstone` is a [Claude Code](https://claude.com/claude-code) plugin that turns agent wait time into software engineering practice. After `/whetstone on`, each prompt you send opens a short quiz batch in your browser, and you answer while Claude works. **Nothing ever blocks your next prompt.**
+`whetstone` is a [Claude Code](https://claude.com/claude-code) plugin that turns agent wait time into software engineering practice. After `/whetstone:whetstone on`, each prompt you send opens a short quiz batch in your browser, and you answer while Claude works. **Nothing ever blocks your next prompt.**
 
 Correct answers hone your rank from **Dull Knife** to **Keen Katana**. A status indicator in the top bar shows what Claude Code is doing (working, needs you, or ready), so you know when to go back to the terminal.
 
@@ -34,15 +34,17 @@ Or, from a local clone:
 
 ## Use
 
-| Command             | What it does                                                                |
-| ------------------- | --------------------------------------------------------------------------- |
-| `/whetstone on`     | Start quiz mode for this session. The daemon starts and your browser opens. |
-| `/whetstone off`    | Stop quiz mode for this session.                                            |
-| `/whetstone skip`   | Clear the current batch (no XP for skipped questions).                      |
-| `/whetstone status` | Mode, unanswered count, rank and the quiz URL.                              |
-| `/whetstone open`   | Open the quiz tab.                                                          |
-| `/whetstone topics` | Topics, levels and format mix.                                              |
-| `/whetstone stop`   | Stop the background daemon.                                                 |
+Claude Code names plugin commands `plugin:command`, so the command is `/whetstone:whetstone`. Plain `/whetstone` is not registered and reports "Unknown command".
+
+| Command                       | What it does                                                                |
+| ----------------------------- | --------------------------------------------------------------------------- |
+| `/whetstone:whetstone on`     | Start quiz mode for this session. The daemon starts and your browser opens. |
+| `/whetstone:whetstone off`    | Stop quiz mode for this session.                                            |
+| `/whetstone:whetstone skip`   | Clear the current batch (no XP for skipped questions).                      |
+| `/whetstone:whetstone status` | Mode, unanswered count, rank and the quiz URL.                              |
+| `/whetstone:whetstone open`   | Open the quiz tab.                                                          |
+| `/whetstone:whetstone topics` | Topics, levels and format mix.                                              |
+| `/whetstone:whetstone stop`   | Stop the background daemon.                                                 |
 
 One turn, start to finish:
 
@@ -121,7 +123,7 @@ Generation instructions live in [`skills/question-gen/SKILL.md`](skills/question
 ```
 
 - `models`: `small`, `medium` and `large` map to haiku, sonnet and opus. Any id that `claude --model` accepts also works.
-- `openBrowser`: `first-turn` (default), `every-turn` (only if no tab is connected) or `never` (use `/whetstone open`).
+- `openBrowser`: `first-turn` (default), `every-turn` (only if no tab is connected) or `never` (use `/whetstone:whetstone open`).
 - `askingFallbackSec`: if set, mid-turn silence of this many seconds shows "Claude needs you". Off by default, since the hooks report it directly.
 - PDF sources need `pdftotext` (poppler) on `PATH`. Markdown, text files and URLs need nothing extra.
 

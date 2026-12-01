@@ -539,7 +539,7 @@ function render(force = false): void {
     main.append(
       stateScreen(
         'No session yet',
-        'Run /whetstone on in Claude Code, then send a prompt. Questions appear here while Claude works.',
+        'Run /whetstone:whetstone on in Claude Code, then send a prompt. Questions appear here while Claude works.',
       ),
     );
     return;

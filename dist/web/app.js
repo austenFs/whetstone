@@ -360,7 +360,7 @@ function render(force = false) {
     ui.mainSig = sig;
     clear(main);
     if (!v.session) {
-        main.append(stateScreen('No session yet', 'Run /whetstone on in Claude Code, then send a prompt. Questions appear here while Claude works.'));
+        main.append(stateScreen('No session yet', 'Run /whetstone:whetstone on in Claude Code, then send a prompt. Questions appear here while Claude works.'));
         return;
     }
     if (v.mode === 'off') {
