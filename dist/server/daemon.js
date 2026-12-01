@@ -13,7 +13,7 @@ import { runClaude, claudeAvailable } from './claude.js';
 import { buildRepoMap, buildTurnDiff, gitRoot, headSha, repoId } from './repo.js';
 import { generateDiffQuestions, generateFromChunk, generateFromLearnTopic, generateRepoQuestions, dedupeByClaim, } from './generate.js';
 import { chunkText, fetchUrlText, readPathSources } from './sources.js';
-import { getLearn } from './learn.js';
+import { getLearn, learnChat, sanitizeChat } from './learn.js';
 const IDLE_PROMPT_TYPES = new Set(['idle_prompt', 'auth_success']);
 const QUEUES = () => path.join(P.home, 'queues.json');
 const repoDir = (root) => path.join(P.repos, repoId(root));
@@ -635,6 +635,23 @@ export class Daemon {
         }
         const cfg = this.configFor(this.sessions.get(sessionId));
         return getLearn(q, kind, Math.max(0, Math.min(5, depth)), this.claudeOk ? runClaude : null, cfg.models.generate);
+    }
+    /** Follow-up chat from a learn card or deep dive. Asking before answering counts as using the card (half XP). */
+    async learnChat(sessionId, qid, rawHistory) {
+        const { item, q } = this.findItem(sessionId, qid);
+        const history = sanitizeChat(rawHistory);
+        if (!history)
+            throw new HttpError(400, 'chat history must end with your message');
+        if (!this.claudeOk)
+            throw new HttpError(503, 'Chat needs the claude CLI, which was not found');
+        const answered = item.status !== 'pending';
+        if (!answered && !item.learnedFirst) {
+            item.learnedFirst = true;
+            this.scheduleSave();
+            this.broadcast(sessionId);
+        }
+        const cfg = this.configFor(this.sessions.get(sessionId));
+        return { reply: await learnChat(q, answered, history, runClaude, cfg.models.grade) };
     }
     flag(sessionId, qid) {
         if (!this.progress.flagged.includes(qid))

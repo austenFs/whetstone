@@ -25,6 +25,10 @@ const ui = {
     learn: null,
     tryNow: new Set(),
     drafts: new Map(),
+    /** Learn chat history per question id. Lives in the tab only. */
+    chats: new Map(),
+    /** Question id whose chat reply is on its way. */
+    chatBusy: null,
     prevStatus: new Map(),
     skipArmedUntil: 0,
     dismissedEnd: false,
@@ -258,8 +262,39 @@ function learnView(l, item) {
         prompt.append(richText(item.q.prompt));
         wrap.append(prompt);
     }
-    wrap.append(card);
+    wrap.append(card, chatView(l.qid, item));
     return wrap;
+}
+/** Ask Claude follow-up questions about the concept. Before answering, the tutor never gets the key. */
+function chatView(qid, item) {
+    const turns = ui.chats.get(qid) ?? [];
+    const busy = ui.chatBusy === qid;
+    const answered = !!item && item.status !== 'pending';
+    const log = h('div', { class: 'chat-log', 'aria-live': 'polite' });
+    for (const t of turns) {
+        const msg = h('div', { class: `chat-msg chat-msg--${t.role}` });
+        msg.append(h('div', { class: 'chat-who' }, t.role === 'user' ? 'You' : 'Claude'));
+        const body = h('div', { class: 'chat-text' });
+        body.append(richText(t.text));
+        msg.append(body);
+        log.append(msg);
+    }
+    if (busy)
+        log.append(h('div', { class: 'chat-msg chat-msg--assistant chat-pending' }, 'Claude is thinking…'));
+    const ta = h('textarea', {
+        class: 'chat-input',
+        id: 'chat-input',
+        rows: 2,
+        'aria-label': 'Ask Claude about this concept',
+        placeholder: answered
+            ? 'Ask anything about this question…'
+            : "Ask about the concept. Claude won't give away the answer.",
+        oninput: (e) => ui.drafts.set(`chat:${qid}`, e.target.value),
+    });
+    ta.value = ui.drafts.get(`chat:${qid}`) ?? '';
+    return h('section', { class: 'chat', 'aria-label': 'Ask Claude' }, h('h3', {}, 'Ask Claude'), turns.length || busy
+        ? log
+        : h('p', { class: 'chat-empty' }, 'Still unsure? Ask a follow-up question and keep going until it clicks.'), ta, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', disabled: busy, onclick: () => void sendChat(qid) }, 'Ask'), h('span', { class: 'hint' }, 'Enter to send · Shift + Enter for a new line')));
 }
 function selfGradeCard(item) {
     const r = item.result;
@@ -276,7 +311,8 @@ function mainSignature(v) {
         v.items.map((i) => [i.q.id, i.status, i.learnedFirst]),
         ui.feedbackFor,
         ui.selected,
-        ui.learn && [ui.learn.qid, ui.learn.kind, ui.learn.depth],
+        ui.learn && [ui.learn.qid, ui.learn.kind, ui.learn.depth, ui.chats.get(ui.learn.qid)?.length ?? 0],
+        ui.chatBusy,
         ui.dismissedEnd,
         ui.busy,
     ]);
@@ -393,6 +429,33 @@ function closeLearn() {
     ui.learn = null;
     render(true);
 }
+async function sendChat(qid) {
+    const key = `chat:${qid}`;
+    const text = (ui.drafts.get(key) ?? '').trim();
+    if (!text || ui.chatBusy)
+        return;
+    const history = [...(ui.chats.get(qid) ?? []), { role: 'user', text }];
+    ui.chats.set(qid, history);
+    ui.drafts.delete(key);
+    ui.chatBusy = qid;
+    render(true);
+    focusChat();
+    const res = await call('POST', '/api/learn/chat', { qid, messages: history });
+    ui.chatBusy = null;
+    if (res)
+        ui.chats.set(qid, [...history, { role: 'assistant', text: res.reply }]);
+    else {
+        // Failed: take the message back out and restore it to the box, so nothing is lost.
+        ui.chats.set(qid, history.slice(0, -1));
+        ui.drafts.set(key, text);
+    }
+    render(true);
+    focusChat();
+    document.querySelector('.chat-log')?.lastElementChild?.scrollIntoView({ block: 'nearest' });
+}
+function focusChat() {
+    document.getElementById('chat-input')?.focus();
+}
 function tryNow(qid) {
     ui.tryNow.add(qid);
     ui.learn = null;
@@ -469,6 +532,13 @@ document.addEventListener('keydown', (e) => {
         sheetEl.hidden = true;
         if (ui.learn)
             closeLearn();
+        return;
+    }
+    if (inText && e.target.id === 'chat-input') {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && ui.learn) {
+            e.preventDefault();
+            void sendChat(ui.learn.qid);
+        }
         return;
     }
     if (inText) {

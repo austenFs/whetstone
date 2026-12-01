@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **Ask Claude** chat on learn cards and deep dives (`POST /api/learn/chat`). The browser keeps the history; the daemon sends the last 12 messages to `claude -p` as quoted data. Until the question is answered, the correct option and explanation are kept out of the prompt entirely, and chatting counts as using the learn card (half XP).
+
 ### Changed
 
 - Tests now run on Jest instead of `node:test`. They use `expect` matchers, are grouped with `describe`, and use `test.each` for table cases. `scripts/run-tests.mjs` is gone. `npm test` still compiles the tests with `tsc` first.

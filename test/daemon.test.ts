@@ -88,6 +88,8 @@ describe('quiz flow', () => {
     expect(res.score).toBe(res.answerIndex === 0 ? 1 : 0);
     const again = await request(d, 'POST', '/api/answer', { session: S, qid: mc!.q.id, choice: 0 });
     expect(again.status).toBe(409); // no double answers
+    const badChat = await request(d, 'POST', '/api/learn/chat', { session: S, qid: mc!.q.id, messages: [] });
+    expect(badChat.status).toBe(400); // a chat must end with the learner's message
 
     const other = v.items.find((i) => i.status === 'pending' && i.q.id !== mc!.q.id);
     expect(other).toBeDefined();

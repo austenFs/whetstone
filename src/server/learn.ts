@@ -152,7 +152,7 @@ export function chatPrompt(q: Question, answered: boolean, history: ChatTurn[]):
 
   const rules = answered
     ? 'The learner has already answered, so you may discuss the correct answer and why the other options are wrong.'
-    : 'The learner has NOT answered yet. Teach the underlying concept, but never say or hint which option or answer is correct, even if asked directly. If asked, say they can answer first or use "Show answer".';
+    : 'The learner has NOT answered yet. Teach the underlying concept, but never say or hint which option or answer is correct, even if asked directly. If asked, say they can answer first or use "Show answer". Do not map your explanation onto specific options, rule options in or out, or end with a question that points at one.';
 
   return [
     'You are a patient software engineering tutor in a quiz app. The learner is asking follow-up questions about the quiz question below.',
