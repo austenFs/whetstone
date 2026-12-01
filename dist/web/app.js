@@ -1,6 +1,6 @@
 // Quiz page: minimal focus mode. One question on screen; state streams over SSE.
 import { api, eventsUrl, pinnedSession } from './api.js';
-import { $, clear, h, richText, svg } from './dom.js';
+import { $, clear, h, inlineText, richText, svg } from './dom.js';
 import { bladeIconSvg, faviconSvg, ticks } from './art.js';
 const STATUS_TEXT = {
     writing: 'Claude is working',
@@ -157,7 +157,7 @@ function questionView(item) {
                     ui.selected = i;
                     void submit();
                 },
-            }, h('span', { class: 'key' }, String(i + 1)), h('span', {}, richText(opt)));
+            }, h('span', { class: 'key' }, String(i + 1)), h('span', {}, inlineText(opt)));
             list.append(h('li', {}, btn));
         });
         wrap.append(list, h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', disabled: ui.selected === null || ui.busy, onclick: () => void submit() }, 'Submit'), idk, h('span', { class: 'hint' }, '1–4 · Enter')));
@@ -206,7 +206,7 @@ function feedbackView(item) {
         const list = h('ul', { class: 'options' });
         q.options.forEach((opt, i) => {
             const cls = i === r.answerIndex ? 'correct' : i === r.chosenIndex ? 'wrong' : '';
-            list.append(h('li', {}, h('button', { type: 'button', class: `option ${cls}`, disabled: true }, h('span', { class: 'key' }, String(i + 1)), h('span', {}, richText(opt)))));
+            list.append(h('li', {}, h('button', { type: 'button', class: `option ${cls}`, disabled: true }, h('span', { class: 'key' }, String(i + 1)), h('span', {}, inlineText(opt)))));
         });
         wrap.append(list);
     }

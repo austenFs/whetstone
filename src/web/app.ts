@@ -1,7 +1,7 @@
 // Quiz page: minimal focus mode. One question on screen; state streams over SSE.
 
 import { api, eventsUrl, pinnedSession } from './api.js';
-import { $, clear, h, richText, svg } from './dom.js';
+import { $, clear, h, inlineText, richText, svg } from './dom.js';
 import { bladeIconSvg, faviconSvg, ticks } from './art.js';
 import type {
   AnswerResult,
@@ -210,7 +210,7 @@ function questionView(item: BatchItem): HTMLElement {
           },
         },
         h('span', { class: 'key' }, String(i + 1)),
-        h('span', {}, richText(opt)),
+        h('span', {}, inlineText(opt)),
       );
       list.append(h('li', {}, btn));
     });
@@ -292,7 +292,7 @@ function feedbackView(item: BatchItem): HTMLElement {
             'button',
             { type: 'button', class: `option ${cls}`, disabled: true },
             h('span', { class: 'key' }, String(i + 1)),
-            h('span', {}, richText(opt)),
+            h('span', {}, inlineText(opt)),
           ),
         ),
       );

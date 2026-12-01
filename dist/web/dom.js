@@ -1,5 +1,6 @@
 // DOM helpers. All text goes through textContent: question text can come from a
 // model, so it is never parsed as HTML.
+import { parseBlocks, parseInline } from './markdown.js';
 export function h(tag, attrs = {}, ...children) {
     const el = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -28,27 +29,50 @@ export function svg(markup) {
     const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
     return document.importNode(doc.documentElement, true);
 }
-function inline(text) {
-    const out = [];
-    const parts = text.split(/(`[^`\n]+`)/g);
-    for (const p of parts) {
-        if (p.startsWith('`') && p.endsWith('`') && p.length > 2)
-            out.push(h('code', {}, p.slice(1, -1)));
-        else if (p)
-            out.push(document.createTextNode(p));
-    }
-    return out;
-}
-/** Minimal, safe rich text: ``` fenced blocks and `inline code`. Everything else is plain text. */
-export function richText(text) {
-    const frag = document.createDocumentFragment();
-    const blocks = text.split(/```[a-zA-Z0-9_-]*\n?/);
-    blocks.forEach((b, i) => {
-        if (i % 2 === 1)
-            frag.append(h('pre', {}, h('code', {}, b.replace(/\n$/, ''))));
-        else
-            frag.append(...inline(b));
+function inlineNodes(parts) {
+    return parts.map((p) => {
+        switch (p.t) {
+            case 'text':
+                return document.createTextNode(p.v);
+            case 'code':
+                return h('code', {}, p.v);
+            case 'strong':
+                return h('strong', {}, ...inlineNodes(p.c));
+            case 'em':
+                return h('em', {}, ...inlineNodes(p.c));
+        }
     });
+}
+function blockNode(b) {
+    switch (b.t) {
+        case 'p': {
+            const p = h('p', {});
+            b.lines.forEach((line, i) => {
+                if (i)
+                    p.append(h('br', {}));
+                p.append(...inlineNodes(line));
+            });
+            return p;
+        }
+        case 'h':
+            // Headings in short answers read as emphasis, not document structure.
+            return h('p', { class: 'md-h' }, h('strong', {}, ...inlineNodes(b.c)));
+        case 'ul':
+            return h('ul', {}, ...b.items.map((it) => h('li', {}, ...inlineNodes(it))));
+        case 'ol':
+            return h('ol', { start: b.start }, ...b.items.map((it) => h('li', {}, ...inlineNodes(it))));
+        case 'pre':
+            return h('pre', {}, h('code', {}, b.v));
+    }
+}
+/** Safe Markdown (see markdown.ts) for block containers: prompts, explanations, learn text, chat. */
+export function richText(text) {
+    return h('div', { class: 'md' }, ...parseBlocks(text).map(blockNode));
+}
+/** Inline-only formatting (code, bold, italic) for places that must stay one line, like answer options. */
+export function inlineText(text) {
+    const frag = document.createDocumentFragment();
+    frag.append(...inlineNodes(parseInline(text)));
     return frag;
 }
 export function clear(el) {
